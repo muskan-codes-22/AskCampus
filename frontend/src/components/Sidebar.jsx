@@ -10,7 +10,10 @@ import {
   PanelLeft,
   RefreshCw,
   User,
+  LogOut,
+  ShieldCheck,
 } from 'lucide-react';
+import { useAuth } from '../AuthContext';
 
 export default function Sidebar({
   activeTab,
@@ -22,7 +25,10 @@ export default function Sidebar({
   onReindex,
   isMobileOpen = false,
   onCloseMobile,
+  onNavigateAdmin,
 }) {
+  const { user, role, signOut } = useAuth();
+
   const [isCollapsed, setIsCollapsed] = useState(() => {
     try {
       return localStorage.getItem('askcampus_sidebar_collapsed') === 'true';
@@ -40,6 +46,19 @@ export default function Sidebar({
       return next;
     });
   };
+
+  const handleLogout = async () => {
+    try {
+      await signOut();
+      if (onBackToLanding) onBackToLanding();
+    } catch (err) {
+      console.warn('Error during logout:', err);
+    }
+  };
+
+  const displayName =
+    user?.user_metadata?.full_name ||
+    (user?.email ? user.email.split('@')[0] : 'Student');
 
   return (
     <>
@@ -135,20 +154,44 @@ export default function Sidebar({
             )}
           </button>
 
-          <button
-            type="button"
-            className={`nav-tab-item ${activeTab === 'upload' ? 'active' : ''}`}
-            onClick={() => {
-              onSelectTab('upload');
-              if (onCloseMobile) onCloseMobile();
-            }}
-            title="Upload Course PDFs"
-          >
-            <div className="nav-tab-icon">
-              <UploadCloud size={17} />
-            </div>
-            {!isCollapsed && <span className="nav-tab-label">Upload</span>}
-          </button>
+          {/* Only Admins can see the Upload tab and Admin Panel */}
+          {role === 'admin' && (
+            <>
+              <button
+                type="button"
+                className={`nav-tab-item ${activeTab === 'upload' ? 'active' : ''}`}
+                onClick={() => {
+                  onSelectTab('upload');
+                  if (onCloseMobile) onCloseMobile();
+                }}
+                title="Upload Course PDFs"
+              >
+                <div className="nav-tab-icon">
+                  <UploadCloud size={17} />
+                </div>
+                {!isCollapsed && <span className="nav-tab-label">Upload</span>}
+              </button>
+
+              <button
+                type="button"
+                className="nav-tab-item"
+                onClick={() => {
+                  if (onNavigateAdmin) onNavigateAdmin();
+                  if (onCloseMobile) onCloseMobile();
+                }}
+                title="Open Dedicated Admin Dashboard (/admin)"
+              >
+                <div className="nav-tab-icon">
+                  <ShieldCheck size={17} color="#0284C7" />
+                </div>
+                {!isCollapsed && (
+                  <span className="nav-tab-label" style={{ color: 'var(--lp-primary, #0284C7)', fontWeight: 600 }}>
+                    Admin Panel
+                  </span>
+                )}
+              </button>
+            </>
+          )}
 
           <button
             type="button"
@@ -169,7 +212,7 @@ export default function Sidebar({
         {/* Spacer */}
         <div style={{ flex: 1 }} />
 
-        {/* Footer Area: Knowledge Base Index Status & Student Profile */}
+        {/* Footer Area: Knowledge Base Index Status & User Profile */}
         <div className="sidebar-foot">
           {/* Index Status Card */}
           <div className="status-pill-card" title={`Index is synchronized with ${docCount} documents and ${chunkCount} chunks`}>
@@ -197,18 +240,64 @@ export default function Sidebar({
             )}
           </div>
 
-          {/* User Profile Mini Footer */}
-          {!isCollapsed && (
-            <div className="user-profile-mini">
-              <div className="user-avatar-mini">
+          {/* User Profile Mini Footer with Logout Button */}
+          <div
+            className="user-profile-mini"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: isCollapsed ? 'center' : 'space-between',
+              gap: '8px',
+              padding: isCollapsed ? '8px 4px' : '8px 10px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+              <div className="user-avatar-mini" style={{ flexShrink: 0 }} title={user?.email || 'Logged in user'}>
                 <User size={14} />
               </div>
-              <div className="user-info-mini">
-                <span className="user-name-mini">Student Workspace</span>
-                <span className="user-role-mini">PDF Knowledge Base</span>
-              </div>
+              {!isCollapsed && (
+                <div className="user-info-mini" style={{ overflow: 'hidden' }}>
+                  <span
+                    className="user-name-mini"
+                    style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'block' }}
+                    title={user?.email || displayName}
+                  >
+                    {displayName}
+                  </span>
+                  <span
+                    className="user-role-mini"
+                    style={{
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      display: 'block',
+                      textTransform: 'capitalize',
+                    }}
+                  >
+                    {role === 'admin' ? 'Administrator' : 'Student'} &middot; {user?.email ? user.email.split('@')[0] : 'KRMU'}
+                  </span>
+                </div>
+              )}
             </div>
-          )}
+
+            <button
+              type="button"
+              className="btn ghost sm"
+              onClick={handleLogout}
+              title="Log out"
+              aria-label="Log out"
+              style={{
+                padding: '6px',
+                minHeight: 'unset',
+                color: '#94A3B8',
+                borderRadius: '6px',
+                flexShrink: 0,
+                cursor: 'pointer',
+              }}
+            >
+              <LogOut size={15} />
+            </button>
+          </div>
         </div>
       </aside>
     </>

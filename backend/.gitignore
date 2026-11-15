@@ -3,6 +3,9 @@ venv/
 __pycache__/
 *.py[cod]
 .env
+.env.local
+.env.*
+!.env.example
 chroma_db/
 data/*
 !data/.gitkeep

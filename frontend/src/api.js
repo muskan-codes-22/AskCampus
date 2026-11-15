@@ -1,16 +1,56 @@
 // API client for interacting with the backend FastAPI RAG pipeline.
+import { studentSupabase, adminSupabase } from './lib/supabaseClient';
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
-export async function askQuestion(question, history = [], answerMode = 'auto', sessionId = 'default') {
-  const res = await fetch(`${API_BASE}/api/chat`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ question, history, answer_mode: answerMode, session_id: sessionId }),
-  });
+/**
+ * Helper to obtain access token from active Supabase session and build auth headers.
+ * Uses adminSupabase if on /admin route; otherwise uses studentSupabase.
+ */
+async function getAuthHeaders(customHeaders = {}) {
+  const headers = { ...customHeaders };
+  try {
+    const isAdminPath =
+      typeof window !== 'undefined' && window.location.pathname.startsWith('/admin');
+    const primaryClient = isAdminPath ? adminSupabase : studentSupabase;
+    const fallbackClient = isAdminPath ? studentSupabase : adminSupabase;
+
+    const { data: primaryData } = await primaryClient.auth.getSession();
+    let token = primaryData?.session?.access_token;
+
+    if (!token) {
+      const { data: fallbackData } = await fallbackClient.auth.getSession();
+      token = fallbackData?.session?.access_token;
+    }
+
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+  } catch (err) {
+    console.warn('Failed to retrieve Supabase session:', err);
+  }
+  return headers;
+}
+
+/**
+ * Handle HTTP response status. If 401 Unauthorized is returned, signs the appropriate user out.
+ */
+async function checkAuthError(res, defaultErrorMsg = 'Request failed') {
+  if (res.status === 401) {
+    try {
+      const isAdminPath =
+        typeof window !== 'undefined' && window.location.pathname.startsWith('/admin');
+      if (isAdminPath) {
+        await adminSupabase.auth.signOut();
+      } else {
+        await studentSupabase.auth.signOut();
+      }
+    } catch (_) {}
+    throw new Error('Your session has expired or is unauthorized. Please log in again.');
+  }
 
   if (!res.ok) {
-    let errorDetail = 'Failed to get answer from backend';
+    let errorDetail = defaultErrorMsg;
     try {
       const errorJson = await res.json();
       if (errorJson.detail) {
@@ -22,6 +62,28 @@ export async function askQuestion(question, history = [], answerMode = 'auto', s
     throw new Error(errorDetail);
   }
 
+  return res;
+}
+
+export async function fetchMe(tokenOverride = null) {
+  const headers = await getAuthHeaders();
+  if (tokenOverride) {
+    headers['Authorization'] = `Bearer ${tokenOverride}`;
+  }
+  const res = await fetch(`${API_BASE}/api/me`, { headers });
+  await checkAuthError(res, 'Failed to fetch user role');
+  return await res.json();
+}
+
+export async function askQuestion(question, history = [], answerMode = 'auto', sessionId = 'default') {
+  const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
+  const res = await fetch(`${API_BASE}/api/chat`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ question, history, answer_mode: answerMode, session_id: sessionId }),
+  });
+
+  await checkAuthError(res, 'Failed to get answer from backend');
   return await res.json();
 }
 
@@ -39,9 +101,10 @@ export async function askQuestionStream(
   sessionId = 'default',
   signal = null
 ) {
+  const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
   const res = await fetch(`${API_BASE}/api/chat/stream`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     body: JSON.stringify({
       question,
       history,
@@ -51,16 +114,7 @@ export async function askQuestionStream(
     signal,
   });
 
-  if (!res.ok) {
-    let errorDetail = 'Failed to stream answer from backend';
-    try {
-      const errorJson = await res.json();
-      if (errorJson.detail) errorDetail = errorJson.detail;
-    } catch (_) {
-      errorDetail = `Server returned status ${res.status}: ${res.statusText}`;
-    }
-    throw new Error(errorDetail);
-  }
+  await checkAuthError(res, 'Failed to stream answer from backend');
 
   const reader = res.body.getReader();
   const decoder = new TextDecoder('utf-8');
@@ -102,42 +156,31 @@ export async function uploadFiles(files) {
   const formData = new FormData();
   files.forEach((f) => formData.append('files', f));
 
+  const headers = await getAuthHeaders();
   const res = await fetch(`${API_BASE}/api/upload`, {
     method: 'POST',
+    headers,
     body: formData,
   });
 
-  if (!res.ok) {
-    let errorDetail = 'Upload failed';
-    try {
-      const errorJson = await res.json();
-      if (errorJson.detail) {
-        errorDetail = typeof errorJson.detail === 'string' ? errorJson.detail : JSON.stringify(errorJson.detail);
-      }
-    } catch (_) {
-      errorDetail = `Server returned status ${res.status}: ${res.statusText}`;
-    }
-    throw new Error(errorDetail);
-  }
-
+  await checkAuthError(res, 'Upload failed');
   return await res.json();
 }
 
 export async function fetchDocuments() {
-  const res = await fetch(`${API_BASE}/api/documents`);
-  if (!res.ok) {
-    throw new Error(`Failed to fetch documents: ${res.statusText}`);
-  }
+  const headers = await getAuthHeaders();
+  const res = await fetch(`${API_BASE}/api/documents`, { headers });
+  await checkAuthError(res, 'Failed to fetch documents');
   return await res.json();
 }
 
 export async function deleteDocument(filename) {
+  const headers = await getAuthHeaders();
   const res = await fetch(`${API_BASE}/api/documents/${encodeURIComponent(filename)}`, {
     method: 'DELETE',
+    headers,
   });
-  if (!res.ok) {
-    throw new Error(`Failed to delete document: ${res.statusText}`);
-  }
+  await checkAuthError(res, 'Failed to delete document');
   return await res.json();
 }
 
@@ -150,39 +193,44 @@ export async function fetchHealth() {
 }
 
 export async function fetchStats() {
-  const res = await fetch(`${API_BASE}/api/stats`);
-  if (!res.ok) {
-    throw new Error(`Failed to fetch stats: ${res.statusText}`);
-  }
+  const headers = await getAuthHeaders();
+  const res = await fetch(`${API_BASE}/api/stats`, { headers });
+  await checkAuthError(res, 'Failed to fetch stats');
   return await res.json();
 }
 
 export async function fetchSessions() {
-  const res = await fetch(`${API_BASE}/api/sessions`);
-  if (!res.ok) throw new Error('Failed to fetch sessions');
+  const headers = await getAuthHeaders();
+  const res = await fetch(`${API_BASE}/api/sessions`, { headers });
+  await checkAuthError(res, 'Failed to fetch sessions');
   return await res.json();
 }
 
-export async function createSession(title = 'New Study Session', userName = 'Student') {
+export async function createSession(title = 'New Study Session') {
+  // Do not send user_name - backend securely sets it to the authenticated user's email
+  const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
   const res = await fetch(`${API_BASE}/api/sessions`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ title, user_name: userName }),
+    headers,
+    body: JSON.stringify({ title }),
   });
-  if (!res.ok) throw new Error('Failed to create session');
+  await checkAuthError(res, 'Failed to create session');
   return await res.json();
 }
 
 export async function fetchSessionMessages(sessionId) {
-  const res = await fetch(`${API_BASE}/api/sessions/${encodeURIComponent(sessionId)}/messages`);
-  if (!res.ok) throw new Error('Failed to fetch session messages');
+  const headers = await getAuthHeaders();
+  const res = await fetch(`${API_BASE}/api/sessions/${encodeURIComponent(sessionId)}/messages`, { headers });
+  await checkAuthError(res, 'Failed to fetch session messages');
   return await res.json();
 }
 
 export async function deleteSession(sessionId) {
+  const headers = await getAuthHeaders();
   const res = await fetch(`${API_BASE}/api/sessions/${encodeURIComponent(sessionId)}`, {
     method: 'DELETE',
+    headers,
   });
-  if (!res.ok) throw new Error('Failed to delete session');
+  await checkAuthError(res, 'Failed to delete session');
   return await res.json();
 }

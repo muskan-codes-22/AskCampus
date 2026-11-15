@@ -10,6 +10,14 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env", override=True)
 load_dotenv(BASE_DIR.parent / ".env", override=True)
 
+SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip()
+if SUPABASE_URL and not SUPABASE_URL.startswith("http"):
+    SUPABASE_URL = f"https://{SUPABASE_URL}.supabase.co"
+SUPABASE_ANON_KEY = os.getenv("SUPABASE_ANON_KEY", "").strip()
+SUPABASE_SERVICE_ROLE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()
+SUPABASE_STORAGE_BUCKET = os.getenv("SUPABASE_STORAGE_BUCKET", "course-documents").strip()
+ALLOWED_EMAIL_DOMAIN = os.getenv("ALLOWED_EMAIL_DOMAIN", "college.edu").strip()
+
 _data_raw = os.getenv("DATA_DIR", "data")
 DATA_DIR = Path(_data_raw) if Path(_data_raw).is_absolute() else (BASE_DIR / _data_raw).resolve()
 _chroma_raw = os.getenv("CHROMA_DIR", "chroma_db")

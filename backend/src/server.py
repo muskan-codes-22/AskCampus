@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import List, Optional
 
 from cachetools import TTLCache
-from fastapi import FastAPI, HTTPException, UploadFile, File
+from fastapi import FastAPI, HTTPException, UploadFile, File, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
@@ -19,14 +19,30 @@ try:
     from .retrieval import HybridRetriever
     from .generation import create_llm, answer_question, stream_answer_question, ALLOWED_MODES
     from .ingest import ingest_file, delete_document_from_store, SUPPORTED_EXTENSIONS
-    from .db import list_sessions, create_session, delete_session, get_session_messages, add_message
+    from .db import (
+        list_sessions,
+        create_session,
+        delete_session,
+        get_session_messages,
+        add_message,
+        save_chat_turn,
+    )
+    from .auth import require_user, require_admin
 except ImportError:
     from config import DATA_DIR, COLLECTION_NAME, NVIDIA_MODEL
     from vector_store import get_vector_store
     from retrieval import HybridRetriever
     from generation import create_llm, answer_question, stream_answer_question, ALLOWED_MODES
     from ingest import ingest_file, delete_document_from_store, SUPPORTED_EXTENSIONS
-    from db import list_sessions, create_session, delete_session, get_session_messages, add_message
+    from db import (
+        list_sessions,
+        create_session,
+        delete_session,
+        get_session_messages,
+        add_message,
+        save_chat_turn,
+    )
+    from auth import require_user, require_admin
 
 logger = logging.getLogger(__name__)
 
@@ -78,19 +94,28 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# CORS configuration allowing Authorization headers & configurable origins
+raw_cors = os.getenv("CORS_ORIGINS", "http://localhost:5173")
+cors_origins = [origin.strip() for origin in raw_cors.split(",") if origin.strip()]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
-    allow_headers=["*"],
+    allow_headers=["*", "Authorization", "Content-Type"],
 )
 
 
+# ------------------------------------------------------------------------------
+# 1. Health & Identity Endpoints
+# ------------------------------------------------------------------------------
+
 @app.get("/api/health")
 def health_check():
-    store = app.state.store
-    has_llm = app.state.llm is not None
+    """Public healthcheck endpoint."""
+    store = getattr(app.state, "store", None)
+    has_llm = getattr(app.state, "llm", None) is not None
     return {
         "status": "healthy",
         "llm_ready": has_llm,
@@ -100,8 +125,21 @@ def health_check():
     }
 
 
+@app.get("/api/me")
+def get_me(user: dict = Depends(require_user)):
+    """Return identity and verified role of the current authenticated user."""
+    return {
+        "email": user["email"],
+        "role": user["role"],
+    }
+
+
+# ------------------------------------------------------------------------------
+# 2. Statistics & Document Listing
+# ------------------------------------------------------------------------------
+
 @app.get("/api/stats")
-def get_stats():
+def get_stats(user: dict = Depends(require_user)):
     store = app.state.store
     try:
         data = store.get(include=["metadatas"])
@@ -128,7 +166,7 @@ def get_stats():
 
 
 @app.get("/api/documents")
-def list_documents():
+def list_documents(user: dict = Depends(require_user)):
     store = app.state.store
     documents_map = {}
 
@@ -173,6 +211,10 @@ def list_documents():
     return list(documents_map.values())
 
 
+# ------------------------------------------------------------------------------
+# 3. Source Extraction & Scoring Helpers
+# ------------------------------------------------------------------------------
+
 def _compute_doc_attribution(doc_text: str, answer_text: str) -> int:
     """Score how strongly a retrieved document actually contributed to the generated answer."""
     ans_clean = answer_text.lower()
@@ -214,7 +256,6 @@ def _extract_source_previews(docs, answer: Optional[str] = None) -> List[dict]:
         for doc in docs:
             fn = doc.metadata.get("source_filename", "").lower()
             score = _compute_doc_attribution(doc.page_content, answer)
-            # If the filename was explicitly cited in the answer, grant high score
             if fn and fn in ans_clean:
                 score += 50
             scored_docs.append((doc, score))
@@ -224,7 +265,6 @@ def _extract_source_previews(docs, answer: Optional[str] = None) -> List[dict]:
             if "not found in the indexed material" in ans_clean and len(ans_clean.strip()) < 200:
                 target_docs = []
             elif max_score >= 10:
-                # Keep only docs that have meaningful contribution (at least 35% of peak score)
                 min_threshold = max(8, int(max_score * 0.35))
                 target_docs = [doc for doc, score in scored_docs if score >= min_threshold]
             elif max_score >= 5:
@@ -251,8 +291,12 @@ def _extract_source_previews(docs, answer: Optional[str] = None) -> List[dict]:
     return sources[:6]
 
 
+# ------------------------------------------------------------------------------
+# 4. Chat Endpoints (Protected by require_user)
+# ------------------------------------------------------------------------------
+
 @app.post("/api/chat", response_model=ChatResponse)
-def chat_endpoint(request: ChatRequest):
+def chat_endpoint(request: ChatRequest, user: dict = Depends(require_user)):
     question = request.question.strip()
     if not question:
         raise HTTPException(status_code=400, detail="Question cannot be empty.")
@@ -301,12 +345,24 @@ def chat_endpoint(request: ChatRequest):
     )
     if answer and not is_error_response:
         query_cache[cache_key] = {"answer": answer, "sources": sources}
+        try:
+            session_id = request.session_id or "default"
+            save_chat_turn(
+                session_id=session_id,
+                user_id=user["id"],
+                user_email=user["email"],
+                question=question,
+                answer=answer,
+                sources=sources,
+            )
+        except Exception as exc:
+            logger.warning(f"Failed to record chat turn in db: {exc}")
 
     return ChatResponse(answer=answer, sources=sources)
 
 
 @app.post("/api/chat/stream")
-async def chat_stream_endpoint(request: ChatRequest):
+async def chat_stream_endpoint(request: ChatRequest, user: dict = Depends(require_user)):
     """
     Server-Sent Events (SSE) streaming endpoint.
     Streams token events in real time, then emits grounded sources upon completion.
@@ -373,8 +429,14 @@ async def chat_stream_endpoint(request: ChatRequest):
             query_cache[cache_key] = {"answer": full_answer, "sources": grounded_sources}
             try:
                 session_id = request.session_id or "default"
-                add_message(session_id, "user", question)
-                add_message(session_id, "assistant", full_answer, grounded_sources)
+                save_chat_turn(
+                    session_id=session_id,
+                    user_id=user["id"],
+                    user_email=user["email"],
+                    question=question,
+                    answer=full_answer,
+                    sources=grounded_sources,
+                )
             except Exception as exc:
                 logger.warning(f"Failed to record stream message: {exc}")
 
@@ -391,8 +453,15 @@ async def chat_stream_endpoint(request: ChatRequest):
     )
 
 
+# ------------------------------------------------------------------------------
+# 5. Ingestion & Document Management (Protected by require_admin)
+# ------------------------------------------------------------------------------
+
 @app.post("/api/upload")
-async def upload_endpoint(files: List[UploadFile] = File(...)):
+async def upload_endpoint(
+    files: List[UploadFile] = File(...),
+    user: dict = Depends(require_admin),
+):
     if not files:
         raise HTTPException(status_code=400, detail="No files provided.")
 
@@ -459,7 +528,10 @@ async def upload_endpoint(files: List[UploadFile] = File(...)):
 
 
 @app.delete("/api/documents/{filename}")
-def delete_document(filename: str):
+def delete_document(
+    filename: str,
+    user: dict = Depends(require_admin),
+):
     store = app.state.store
     retriever: HybridRetriever = app.state.retriever
 
@@ -487,30 +559,44 @@ def delete_document(filename: str):
     }
 
 
+# ------------------------------------------------------------------------------
+# 6. Session & Chat History (Protected by require_user)
+# ------------------------------------------------------------------------------
+
 class SessionCreateRequest(BaseModel):
     title: Optional[str] = "New Study Session"
     user_name: Optional[str] = "Student"
 
 
 @app.get("/api/sessions")
-def get_sessions_endpoint():
-    return list_sessions()
+def get_sessions_endpoint(user: dict = Depends(require_user)):
+    return list_sessions(user_id=user["id"])
 
 
 @app.post("/api/sessions")
-def create_session_endpoint(req: SessionCreateRequest):
+def create_session_endpoint(req: SessionCreateRequest, user: dict = Depends(require_user)):
     import uuid
     session_id = f"session_{uuid.uuid4().hex[:8]}"
-    return create_session(session_id, title=req.title or "New Study Session", user_name=req.user_name or "Student")
+    # Ignore any user_name sent by client; associate session with authenticated user
+    return create_session(
+        session_id,
+        title=req.title or "New Study Session",
+        user_name=user["email"],
+        user_id=user["id"],
+    )
 
 
 @app.get("/api/sessions/{session_id}/messages")
-def get_messages_endpoint(session_id: str):
-    return get_session_messages(session_id)
+def get_messages_endpoint(session_id: str, user: dict = Depends(require_user)):
+    messages = get_session_messages(session_id, user_id=user["id"])
+    if messages is None:
+        raise HTTPException(status_code=404, detail="Session not found")
+    return messages
 
 
 @app.delete("/api/sessions/{session_id}")
-def delete_session_endpoint(session_id: str):
-    delete_session(session_id)
+def delete_session_endpoint(session_id: str, user: dict = Depends(require_user)):
+    success = delete_session(session_id, user_id=user["id"])
+    if not success:
+        raise HTTPException(status_code=404, detail="Session not found")
     return {"success": True, "session_id": session_id}
-

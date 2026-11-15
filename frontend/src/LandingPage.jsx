@@ -230,7 +230,7 @@ function Navbar({ darkMode, setDarkMode, onStartStudying }) {
           <button
             type="button"
             className="lp-btn-ghost"
-            onClick={onStartStudying}
+            onClick={() => onStartStudying && onStartStudying('login')}
           >
             Log in
           </button>
@@ -238,7 +238,7 @@ function Navbar({ darkMode, setDarkMode, onStartStudying }) {
           <button
             type="button"
             className="lp-btn-primary lp-nav-cta"
-            onClick={onStartStudying}
+            onClick={() => onStartStudying && onStartStudying('signup')}
           >
             <span>Get Started</span>
             <ArrowRight size={15} />
@@ -288,7 +288,7 @@ function Navbar({ darkMode, setDarkMode, onStartStudying }) {
                 className="lp-btn-secondary w-full"
                 onClick={() => {
                   setMenuOpen(false);
-                  onStartStudying();
+                  onStartStudying && onStartStudying('login');
                 }}
               >
                 Log in
@@ -298,7 +298,7 @@ function Navbar({ darkMode, setDarkMode, onStartStudying }) {
                 className="lp-btn-primary w-full"
                 onClick={() => {
                   setMenuOpen(false);
-                  onStartStudying();
+                  onStartStudying && onStartStudying('signup');
                 }}
               >
                 <span>Get Started Free</span>
@@ -840,8 +840,8 @@ export default function LandingPage({ onStartStudying }) {
     }
   }, [darkMode]);
 
-  const handleStart = () => {
-    if (onStartStudying) onStartStudying();
+  const handleStart = (mode = 'signup') => {
+    if (onStartStudying) onStartStudying(mode);
   };
 
   return (

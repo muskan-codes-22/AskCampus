@@ -3,11 +3,17 @@ import Sidebar from './components/Sidebar';
 import ChatView from './components/ChatView';
 import UploadView from './components/UploadView';
 import LandingPage from './LandingPage';
+import AuthPage from './components/AuthPage';
+import AdminPage from './components/AdminPage';
+import { AuthProvider, useAuth } from './AuthContext';
 import { askQuestionStream, uploadFiles, fetchDocuments, deleteDocument } from './api';
-import { Menu } from 'lucide-react';
+import { Menu, Loader2 } from 'lucide-react';
 
-export default function App() {
-  const [currentView, setCurrentView] = useState('landing');
+function MainApp({ onNavigateAdmin }) {
+  const { session, user, role, loading } = useAuth();
+
+  const [currentView, setCurrentView] = useState('landing'); // 'landing' | 'auth' | 'app'
+  const [authMode, setAuthMode] = useState('login'); // 'login' | 'signup'
   const [activeTab, setActiveTab] = useState('chat');
   const [isLoading, setIsLoading] = useState(false);
   const [isIndexing, setIsIndexing] = useState(false);
@@ -18,19 +24,39 @@ export default function App() {
 
   const abortControllerRef = useRef(null);
 
-  // Load real documents from backend
+  // Sync view when student session changes (e.g. login / logout)
+  useEffect(() => {
+    if (!loading) {
+      if (!session) {
+        // When logged out, never show AppShell
+        if (currentView === 'app') {
+          setCurrentView('landing');
+        }
+      } else {
+        // When logged in as student, transition directly to the app
+        setCurrentView('app');
+      }
+    }
+  }, [session, loading, currentView]);
+
+  // Load real documents from backend once authenticated as student
   const loadDocuments = useCallback(async () => {
+    if (!session) return;
     try {
       const docs = await fetchDocuments();
       setDocuments(docs || []);
     } catch (err) {
       console.warn('Could not load documents from backend:', err.message);
     }
-  }, []);
+  }, [session]);
 
   useEffect(() => {
-    loadDocuments();
-  }, [loadDocuments]);
+    if (session) {
+      loadDocuments();
+    } else {
+      setDocuments([]);
+    }
+  }, [session, loadDocuments]);
 
   // Calculate live statistics from actual indexed documents
   const totalChunks = documents.reduce((sum, doc) => sum + (Number(doc.chunks) || 0), 0);
@@ -139,17 +165,53 @@ export default function App() {
     }
   };
 
-  if (currentView === 'landing') {
+  // 1. Initial auth loading state for student section
+  if (loading) {
+    return (
+      <div
+        style={{
+          height: '100vh',
+          width: '100vw',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: '12px',
+          background: 'var(--lp-bg, #F8FAFC)',
+          color: 'var(--lp-primary, #0284C7)',
+        }}
+      >
+        <Loader2 size={36} className="spin-icon" />
+        <span style={{ fontSize: '14px', fontWeight: 500, color: 'var(--lp-muted, #64748B)' }}>
+          Loading CampusAI Student Portal...
+        </span>
+      </div>
+    );
+  }
+
+  // 2. Unauthenticated student views: Landing Page or Student Auth Page
+  if (!session) {
+    if (currentView === 'auth') {
+      return (
+        <AuthPage
+          initialMode={authMode}
+          onBack={() => setCurrentView('landing')}
+          onSuccess={() => setCurrentView('app')}
+        />
+      );
+    }
+
     return (
       <LandingPage
-        onStartStudying={() => {
-          setCurrentView('app');
-          setActiveTab('chat');
+        onStartStudying={(mode = 'signup') => {
+          setAuthMode(mode);
+          setCurrentView('auth');
         }}
       />
     );
   }
 
+  // 3. Authenticated Student AppShell
   return (
     <div className="app-shell">
       {/* Mobile top bar toggle button */}
@@ -175,6 +237,7 @@ export default function App() {
         onReindex={loadDocuments}
         isMobileOpen={isMobileNavOpen}
         onCloseMobile={() => setIsMobileNavOpen(false)}
+        onNavigateAdmin={onNavigateAdmin}
       />
 
       <main className="main-content-area">
@@ -234,5 +297,35 @@ export default function App() {
         )}
       </main>
     </div>
+  );
+}
+
+export default function App() {
+  const [pathname, setPathname] = useState(() => window.location.pathname);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      setPathname(window.location.pathname);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const navigateTo = (path) => {
+    window.history.pushState({}, '', path);
+    setPathname(path);
+  };
+
+  const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin');
+
+  // Completely separate Admin Portal and Student Portal
+  if (isAdminRoute) {
+    return <AdminPage onNavigateHome={() => navigateTo('/')} />;
+  }
+
+  return (
+    <AuthProvider>
+      <MainApp onNavigateAdmin={() => navigateTo('/admin')} />
+    </AuthProvider>
   );
 }

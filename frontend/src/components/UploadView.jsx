@@ -12,6 +12,7 @@ import {
   ChevronDown,
   ChevronUp,
 } from 'lucide-react';
+import { useAuth } from '../AuthContext';
 
 function getFileBadge(name) {
   const ext = (name.split('.').pop() || '').toLowerCase();
@@ -41,6 +42,9 @@ export default function UploadView({
   onRemoveDocument,
   isIndexing = false,
 }) {
+  const { role } = useAuth();
+  const isAdmin = role === 'admin';
+
   const [dragActive, setDragActive] = useState(false);
   const [selectedFiles, setSelectedFiles] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -64,6 +68,7 @@ export default function UploadView({
   }, [isIndexing]);
 
   const handleDrag = (e) => {
+    if (!isAdmin) return;
     e.preventDefault();
     e.stopPropagation();
     if (e.type === 'dragenter' || e.type === 'dragover') {
@@ -75,6 +80,7 @@ export default function UploadView({
   };
 
   const handleDrop = (e) => {
+    if (!isAdmin) return;
     e.preventDefault();
     e.stopPropagation();
     setDragActive(false);
@@ -99,20 +105,19 @@ export default function UploadView({
     setShowDropzone(true);
   };
 
-  const removeSelectedFile = (name) => {
-    setSelectedFiles((prev) => prev.filter((f) => f.name !== name));
+  const removeSelectedFile = (fileName) => {
+    setSelectedFiles((prev) => prev.filter((f) => f.name !== fileName));
   };
 
   const handleStartIndexing = async () => {
-    if (selectedFiles.length === 0 || isIndexing) return;
-    await onIndexFiles(selectedFiles);
-    setSelectedFiles([]);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-    }
-    if (activeTab === 'documents') {
-      setShowDropzone(false);
-    }
+    if (selectedFiles.length === 0 || !onIndexFiles) return;
+    try {
+      await onIndexFiles(selectedFiles);
+      setSelectedFiles([]);
+      if (activeTab === 'upload') {
+        setShowDropzone(true);
+      }
+    } catch (_) {}
   };
 
   const formatFileSize = (bytes) => {
@@ -128,22 +133,21 @@ export default function UploadView({
   );
 
   const totalChunks = documents.reduce((sum, d) => sum + (Number(d.chunks) || 0), 0);
-
   const isUploadMode = activeTab === 'upload';
 
   return (
     <section className="view view-upload" onDragEnter={handleDrag}>
       <header className="topbar">
         <div className="topbar-left">
-          <h1>{isUploadMode ? 'Upload Documents' : 'Indexed Documents'}</h1>
+          <h1>{isUploadMode && isAdmin ? 'Upload Documents' : 'Course Documents'}</h1>
           <span className="meta">
-            {isUploadMode
+            {isUploadMode && isAdmin
               ? 'Add new PDF, Word, PowerPoint, or Excel files to the campus knowledge base'
               : `${documents.length} document${documents.length === 1 ? '' : 's'} (${totalChunks} chunks) indexed in persistent vector storage`}
           </span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          {!isUploadMode && (
+          {isAdmin && !isUploadMode && (
             <button
               type="button"
               className={`btn ${showDropzone ? 'secondary' : 'primary'} sm`}
@@ -167,36 +171,42 @@ export default function UploadView({
       </header>
 
       <div className="upload-body">
-        {/* Dropzone section: shown either in upload tab or when toggled in documents tab */}
-        {(showDropzone || isUploadMode || selectedFiles.length > 0) && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginBottom: '8px' }}>
-            <div className="section-head">
-              <h2>Add documents</h2>
-              <p>Files are parsed, split into chunks, embedded, and added to the collection.</p>
+        {/* Dropzone section: strictly restricted to Administrators */}
+        {isAdmin && (isUploadMode || showDropzone) && (
+          <div
+            className={`dropzone-card ${dragActive ? 'drag-active' : ''} ${isIndexing ? 'indexing' : ''}`}
+            onDragEnter={handleDrag}
+            onDragLeave={handleDrag}
+            onDragOver={handleDrag}
+            onDrop={handleDrop}
+          >
+            <div className="dropzone-icon-wrap">
+              {isIndexing ? (
+                <Loader2 size={32} className="spin-icon" color="#4F46E5" />
+              ) : (
+                <UploadCloud size={32} color="#4F46E5" />
+              )}
             </div>
 
-            <label
-              className={`dropzone ${dragActive ? 'drag-active' : ''}`}
-              onDragEnter={handleDrag}
-              onDragLeave={handleDrag}
-              onDragOver={handleDrag}
-              onDrop={handleDrop}
-            >
-              <div className="dropzone-icon">
-                <UploadCloud size={24} />
-              </div>
-              <strong>Drop files here or choose files</strong>
-              <span>Select PDF, DOCX, PPTX, XLSX, CSV, or Text files from your computer</span>
-              <span className="formats">PDF, Word (DOCX), PowerPoint (PPTX), Excel (XLSX), CSV &middot; up to 50 MB each</span>
+            <div className="dropzone-text">
+              <h3>Drop course materials here</h3>
+              <p>Supports syllabus PDFs, lecture slides (.pptx), study notes (.docx, .txt), and CSV sheets.</p>
+            </div>
 
-              <input
-                ref={fileInputRef}
-                type="file"
-                multiple
-                accept=".pdf,.docx,.doc,.pptx,.ppt,.xlsx,.xls,.csv,.txt,.md"
-                onChange={handleFileInputChange}
-              />
-              <span className="btn secondary" style={{ marginTop: '8px', padding: '6px 14px', minHeight: 'unset', fontSize: '13px' }}>
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              accept=".pdf,.docx,.doc,.pptx,.ppt,.xlsx,.xls,.csv,.txt,.md"
+              onChange={handleFileInputChange}
+              style={{ display: 'none' }}
+              id="file-upload-input"
+              disabled={isIndexing}
+            />
+
+            <label htmlFor="file-upload-input" className="browse-btn">
+              <Plus size={15} />
+              <span>
                 Browse files
               </span>
             </label>
@@ -317,18 +327,25 @@ export default function UploadView({
           <table>
             <thead>
               <tr>
-                <th style={{ width: '45%' }}>File</th>
+                <th style={{ width: isAdmin ? '45%' : '50%' }}>File</th>
                 <th style={{ width: '20%' }}>Uploaded</th>
                 <th className="num" style={{ width: '15%' }}>Chunks</th>
                 <th style={{ width: '15%' }}>Status</th>
-                <th style={{ width: '5%', textAlign: 'center' }}></th>
+                {isAdmin && <th style={{ width: '5%', textAlign: 'center' }}></th>}
               </tr>
             </thead>
             <tbody>
               {filteredDocs.length === 0 ? (
                 <tr>
-                  <td colSpan={5} style={{ textAlign: 'center', padding: '32px', color: 'var(--faint)' }}>
-                    {searchQuery ? 'No indexed documents match your search.' : 'No documents indexed yet. Upload files to get started!'}
+                  <td
+                    colSpan={isAdmin ? 5 : 4}
+                    style={{ textAlign: 'center', padding: '32px', color: 'var(--faint)' }}
+                  >
+                    {searchQuery
+                      ? 'No indexed documents match your search.'
+                      : isAdmin
+                      ? 'No documents indexed yet. Upload files to get started!'
+                      : 'No course documents available yet.'}
                   </td>
                 </tr>
               ) : (
@@ -372,17 +389,19 @@ export default function UploadView({
                       <td>
                         <span className={`status ${statusClass}`}>{statusText}</span>
                       </td>
-                      <td style={{ textAlign: 'center' }}>
-                        <button
-                          type="button"
-                          className="btn ghost sm"
-                          onClick={() => onRemoveDocument && onRemoveDocument(doc.name)}
-                          title="Delete from index"
-                          style={{ padding: '6px', minHeight: 'unset', color: '#94A3B8' }}
-                        >
-                          <Trash2 size={15} />
-                        </button>
-                      </td>
+                      {isAdmin && (
+                        <td style={{ textAlign: 'center' }}>
+                          <button
+                            type="button"
+                            className="btn ghost sm"
+                            onClick={() => onRemoveDocument && onRemoveDocument(doc.name)}
+                            title="Delete from index"
+                            style={{ padding: '6px', minHeight: 'unset', color: '#94A3B8' }}
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        </td>
+                      )}
                     </tr>
                   );
                 })
