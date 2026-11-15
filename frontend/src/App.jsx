@@ -1,9 +1,10 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Sidebar from './components/Sidebar';
 import ChatView from './components/ChatView';
 import UploadView from './components/UploadView';
 import LandingPage from './LandingPage';
 import { askQuestionStream, uploadFiles, fetchDocuments, deleteDocument } from './api';
+import { Menu } from 'lucide-react';
 
 export default function App() {
   const [currentView, setCurrentView] = useState('landing');
@@ -13,6 +14,9 @@ export default function App() {
   const [answerMode, setAnswerMode] = useState('auto');
   const [messages, setMessages] = useState([]);
   const [documents, setDocuments] = useState([]);
+  const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
+
+  const abortControllerRef = useRef(null);
 
   // Load real documents from backend
   const loadDocuments = useCallback(async () => {
@@ -32,6 +36,14 @@ export default function App() {
   const totalChunks = documents.reduce((sum, doc) => sum + (Number(doc.chunks) || 0), 0);
   const totalDocs = documents.length;
 
+  const handleStopGenerating = () => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+      setIsLoading(false);
+    }
+  };
+
   const handleSendMessage = async (text, modeOverride) => {
     const chosenMode = modeOverride || answerMode;
     const userMsg = { role: 'user', content: text };
@@ -40,6 +52,9 @@ export default function App() {
     // Append user message and create an empty assistant message ready to receive streaming tokens
     setMessages((prev) => [...prev, userMsg, { role: 'assistant', content: '', sources: [] }]);
     setIsLoading(true);
+
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
 
     try {
       await askQuestionStream(
@@ -66,27 +81,39 @@ export default function App() {
             }
             return updated;
           });
-        }
+        },
+        'default',
+        controller.signal
       );
     } catch (err) {
-      setMessages((prev) => {
-        const updated = [...prev];
-        const last = updated[updated.length - 1];
-        if (last && last.role === 'assistant') {
-          updated[updated.length - 1] = {
-            ...last,
-            content: last.content || `Error communicating with backend: ${err.message}`,
-          };
-        }
-        return updated;
-      });
+      if (err.name === 'AbortError') {
+        console.log('Stream aborted by user');
+      } else {
+        setMessages((prev) => {
+          const updated = [...prev];
+          const last = updated[updated.length - 1];
+          if (last && last.role === 'assistant') {
+            updated[updated.length - 1] = {
+              ...last,
+              content: last.content || `Error communicating with backend: ${err.message}`,
+            };
+          }
+          return updated;
+        });
+      }
     } finally {
       setIsLoading(false);
+      abortControllerRef.current = null;
     }
   };
 
   const handleClearChat = () => {
     setMessages([]);
+  };
+
+  const handleNewChat = () => {
+    setMessages([]);
+    setActiveTab('chat');
   };
 
   const handleIndexFiles = async (files) => {
@@ -124,25 +151,41 @@ export default function App() {
   }
 
   return (
-    <div className="app">
+    <div className="app-shell">
+      {/* Mobile top bar toggle button */}
+      <div className="mobile-nav-header">
+        <button
+          type="button"
+          className="mobile-hamburger-btn"
+          onClick={() => setIsMobileNavOpen(true)}
+          aria-label="Open navigation menu"
+        >
+          <Menu size={20} />
+        </button>
+        <span className="mobile-brand-title">Campus AI</span>
+      </div>
+
       <Sidebar
         activeTab={activeTab}
         onSelectTab={setActiveTab}
+        onNewChat={handleNewChat}
         onBackToLanding={() => setCurrentView('landing')}
         docCount={totalDocs}
         chunkCount={totalChunks}
+        onReindex={loadDocuments}
+        isMobileOpen={isMobileNavOpen}
+        onCloseMobile={() => setIsMobileNavOpen(false)}
       />
 
-      <main>
+      <main className="main-content-area">
         {activeTab === 'chat' && (
           <ChatView
             messages={messages}
             onSendMessage={handleSendMessage}
             onClearChat={handleClearChat}
             isLoading={isLoading}
+            onStopGenerating={handleStopGenerating}
             collectionName="PDF Knowledge Base"
-            answerMode={answerMode}
-            onSelectAnswerMode={setAnswerMode}
           />
         )}
 
@@ -160,8 +203,8 @@ export default function App() {
           <section className="view view-history">
             <header className="topbar">
               <div className="topbar-left">
-                <h1>Chat History</h1>
-                <span className="meta">Saved queries and past academic sessions</span>
+                <h1 className="topbar-title">Chat History</h1>
+                <span className="collection-pill">Saved queries and past academic sessions</span>
               </div>
             </header>
             <div className="history-content">
@@ -170,7 +213,7 @@ export default function App() {
                   <p>No chat history in this session yet. Start chatting from the Chat tab!</p>
                   <button
                     type="button"
-                    className="btn primary"
+                    className="btn primary sm"
                     onClick={() => setActiveTab('chat')}
                   >
                     Go to Chat

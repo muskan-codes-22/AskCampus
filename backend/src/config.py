@@ -20,8 +20,11 @@ EMBEDDING_MODEL = os.getenv(
     "EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2"
 )
 NVIDIA_MODEL = os.getenv(
-    "NVIDIA_MODEL", "nvidia/nemotron-3.5-bolt-e4b"
+    "NVIDIA_MODEL", "meta/llama-3.1-8b-instruct"
 )
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash")
+GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
+GROK_MODEL = os.getenv("GROK_MODEL", "grok-2-latest")
 
 CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", "1200"))
 CHUNK_OVERLAP = int(os.getenv("CHUNK_OVERLAP", "150"))
@@ -35,8 +38,37 @@ DATA_DIR.mkdir(parents=True, exist_ok=True)
 CHROMA_DIR.mkdir(parents=True, exist_ok=True)
 
 
+import json
+
 def choose_embedding_device() -> str:
-    """Use CUDA when PyTorch can see a CUDA GPU; otherwise use CPU."""
+    """
+    Select computation device for embeddings:
+    1. Checks config.json ('device': 'cpu' or 'gpu' / 'cuda')
+    2. Checks EMBEDDING_DEVICE in .env
+    3. Auto-detects torch.cuda.is_available()
+    """
+    # 1. Check config.json in project root or backend
+    for path in (BASE_DIR.parent / "config.json", BASE_DIR / "config.json"):
+        if path.is_file():
+            try:
+                with open(path, "r", encoding="utf-8") as f:
+                    cfg = json.load(f)
+                    val = str(cfg.get("device", "")).strip().lower()
+                    if val in {"gpu", "cuda"}:
+                        return "cuda"
+                    if val == "cpu":
+                        return "cpu"
+            except Exception as e:
+                print(f"[config] Warning reading {path.name}: {e}")
+
+    # 2. Check .env override
+    override = os.getenv("EMBEDDING_DEVICE", "").strip().lower()
+    if override in {"gpu", "cuda"}:
+        return "cuda"
+    if override == "cpu":
+        return "cpu"
+
+    # 3. Auto-detect CUDA
     try:
         if torch.cuda.is_available():
             return "cuda"

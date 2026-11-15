@@ -1,278 +1,310 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
-  Send,
-  Sparkles,
   Trash2,
-  Bot,
-  Table2,
-  ClipboardList,
-  Code2,
+  ArrowDown,
   Languages,
-  Mic,
-  Paperclip,
-  ArrowRight,
+  BookOpen,
+  GraduationCap,
+  AlertTriangle,
+  RotateCcw,
+  Sparkles,
 } from 'lucide-react';
-import MarkdownMessage from './MarkdownMessage';
-import SourceCitation from './SourceCitation';
-
-
-const ANSWER_MODES = [
-  { id: 'auto', label: 'Auto', description: 'Auto-detect depth from question wording' },
-  { id: '2-marks', label: '2 marks', description: 'Definition + 1-2 supporting lines (no headings/tables)' },
-  { id: '5-marks', label: '5 marks', description: 'Definition, points/steps, and one small example' },
-  { id: '10-marks', label: '10 marks', description: 'Full exam answer with pseudocode and complexity table' },
-  { id: 'revision', label: 'Revision', description: 'Bullet key points only (30-second scan)' },
-  { id: 'compare', label: 'Compare', description: 'Markdown comparison table + takeaway' },
-];
+import ChatMessage from './ChatMessage';
+import ChatInput from './ChatInput';
+import SourcesPanel from './SourcesPanel';
+import Toast from './Toast';
+import ThemeToggle from './ThemeToggle';
+import { WELCOME_SUGGESTIONS } from '../constants/chatConstants';
 
 export default function ChatView({
   messages,
   onSendMessage,
   onClearChat,
   isLoading,
+  onStopGenerating,
   collectionName = 'PDF Knowledge Base',
-  answerMode = 'auto',
-  onSelectAnswerMode,
 }) {
-  const [input, setInput] = useState('');
+  const [selectedSource, setSelectedSource] = useState(null);
+  const [isSourcesPanelOpen, setIsSourcesPanelOpen] = useState(false);
+  const [showClearModal, setShowClearModal] = useState(false);
+  const [languageMode, setLanguageMode] = useState('en'); // 'en' | 'hinglish'
+  const [showScrollBottom, setShowScrollBottom] = useState(false);
+  const [toast, setToast] = useState({ message: '', type: 'info', show: false });
+
+  const threadContainerRef = useRef(null);
   const threadEndRef = useRef(null);
-  const textareaRef = useRef(null);
+
+  const showNotification = useCallback((message, type = 'info') => {
+    setToast({ message, type, show: true });
+  }, []);
+
+  const hideNotification = useCallback(() => {
+    setToast((prev) => ({ ...prev, show: false }));
+  }, []);
 
   const scrollToBottom = (behavior = 'smooth') => {
     threadEndRef.current?.scrollIntoView({ behavior });
   };
 
+  // Auto-scroll when messages update or streaming continues
   useEffect(() => {
-    scrollToBottom('smooth');
-  }, [messages, isLoading]);
-
-  const handleInputChange = (e) => {
-    setInput(e.target.value);
-    if (textareaRef.current) {
-      textareaRef.current.style.height = 'auto';
-      textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 140)}px`;
+    if (!showScrollBottom) {
+      scrollToBottom('smooth');
     }
+  }, [messages, isLoading, showScrollBottom]);
+
+  // Handle scroll detection to show/hide "Scroll to bottom" button
+  const handleScroll = () => {
+    if (!threadContainerRef.current) return;
+    const { scrollTop, scrollHeight, clientHeight } = threadContainerRef.current;
+    const isUp = scrollHeight - scrollTop - clientHeight > 160;
+    setShowScrollBottom(isUp);
   };
 
-  const handleKeyDown = (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      handleSubmit(e);
-    }
+  const handleSelectSource = (source) => {
+    setSelectedSource(source);
+    setIsSourcesPanelOpen(true);
   };
 
-  const handleSubmit = (e) => {
-    e?.preventDefault();
-    const trimmed = input.trim();
-    if (!trimmed || isLoading) return;
+  const handleCloseSourcesPanel = () => {
+    setIsSourcesPanelOpen(false);
+    setSelectedSource(null);
+  };
 
-    onSendMessage(trimmed);
-    setInput('');
-    if (textareaRef.current) {
-      textareaRef.current.style.height = 'auto';
-    }
+  const handleToggleLanguage = () => {
+    setLanguageMode((prev) => (prev === 'en' ? 'hinglish' : 'en'));
   };
 
   const handleQuickPrompt = (promptText) => {
-    onSendMessage(promptText);
+    let finalPrompt = promptText;
+    if (languageMode === 'hinglish') {
+      finalPrompt = `${promptText} (Explain in easy Hinglish with examples)`;
+    }
+    onSendMessage(finalPrompt);
+  };
+
+  const handleRegenerate = () => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      if (messages[i].role === 'user') {
+        onSendMessage(messages[i].content);
+        break;
+      }
+    }
+  };
+
+  const confirmClearChat = () => {
+    onClearChat();
+    setShowClearModal(false);
   };
 
   const getGreeting = () => {
     const hour = new Date().getHours();
-    if (hour < 12) return 'Good morning, what are you studying today?';
-    if (hour < 17) return 'Good afternoon, what are you studying today?';
-    return 'Good evening, what are you studying today?';
+    if (hour < 12) return 'Good morning! What are we studying today?';
+    if (hour < 17) return 'Good afternoon! Ready for your study session?';
+    return 'Good evening! Ready to study?';
   };
 
   return (
     <section className="view view-chat">
+      {/* Toast alert banner */}
+      <Toast
+        message={toast.message}
+        type={toast.type}
+        isVisible={toast.show}
+        onClose={hideNotification}
+      />
+
+      {/* Slide-over Excerpt Drawer / Bottom Sheet */}
+      <SourcesPanel
+        isOpen={isSourcesPanelOpen}
+        onClose={handleCloseSourcesPanel}
+        selectedSource={selectedSource}
+      />
+
+      {/* Clear Chat Confirmation Modal */}
+      {showClearModal && (
+        <div className="modal-backdrop animate-fade-in" onClick={() => setShowClearModal(false)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <div className="modal-icon-wrap warning">
+                <AlertTriangle size={20} className="text-amber-500" />
+              </div>
+              <h3 className="modal-title">Clear conversation?</h3>
+            </div>
+            <p className="modal-desc">
+              This will remove all current messages and citations from your chat thread. Your indexed documents will remain untouched.
+            </p>
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="btn secondary sm"
+                onClick={() => setShowClearModal(false)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn danger sm"
+                onClick={confirmClearChat}
+              >
+                Yes, Clear Chat
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Top Header Bar */}
       <header className="topbar">
         <div className="topbar-left">
-          <h1>Chat</h1>
-          <span className="meta">Collection: {collectionName}</span>
+          <div className="topbar-heading-group">
+            <h1 className="topbar-title">Chat</h1>
+            <span className="collection-pill" title={`Active index: ${collectionName}`}>
+              <BookOpen size={12} />
+              <span>{collectionName}</span>
+            </span>
+          </div>
         </div>
-        <div className="topbar-actions" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <span className="assistant-mode-badge" title="Exam-oriented study assistant with marks-based answers and grounded citations">
-            <Sparkles size={13} />
-            <span>Exam & Study Mode</span>
-          </span>
+
+        <div className="topbar-actions">
+          {/* Language Toggle: English / Hinglish */}
+          <button
+            type="button"
+            className={`header-toggle-pill ${languageMode === 'hinglish' ? 'active' : ''}`}
+            onClick={handleToggleLanguage}
+            title="Toggle between English and Hinglish explanations"
+          >
+            <Languages size={14} />
+            <span>{languageMode === 'hinglish' ? 'Hinglish' : 'English'}</span>
+          </button>
+
+          {/* Theme Toggle (Light / Dark) */}
+          <ThemeToggle />
+
+          {/* Clear Button */}
           {messages.length > 0 && (
             <button
               type="button"
-              className="btn secondary sm"
-              onClick={onClearChat}
-              title="Clear conversation"
+              className="topbar-icon-action"
+              onClick={() => setShowClearModal(true)}
+              title="Clear chat thread"
+              aria-label="Clear chat thread"
             >
-              <Trash2 size={14} />
-              <span>Clear</span>
+              <Trash2 size={16} />
             </button>
           )}
         </div>
       </header>
 
-      <div className="thread">
-        {messages.length === 0 && !isLoading && (
-          <div className="chat-hero-container">
-            <div className="chat-hero-header">
-              <h2 className="chat-hero-greeting">{getGreeting()}</h2>
-              <p className="chat-hero-subtitle">
-                Search, summarize, and understand your indexed campus documents with AI.
+      {/* Chat Thread Area */}
+      <div
+        className="thread chat-scroll-area"
+        ref={threadContainerRef}
+        onScroll={handleScroll}
+      >
+        <div className="thread-inner-content">
+          {/* Empty / Welcome State */}
+          {messages.length === 0 && !isLoading && (
+            <div className="welcome-hero-card animate-fade-in">
+              <div className="welcome-hero-badge">
+                <GraduationCap size={16} />
+                <span>Academic AI Assistant</span>
+              </div>
+              <h2 className="welcome-hero-title">{getGreeting()}</h2>
+              <p className="welcome-hero-desc">
+                Ask any question grounded directly in your uploaded course materials, lecture PDFs, and notes with page-verified citations.
               </p>
+
+              {/* Clickable Suggestion Cards Grid */}
+              <div className="welcome-cards-grid">
+                {WELCOME_SUGGESTIONS.map((card) => (
+                  <button
+                    key={card.id}
+                    type="button"
+                    className="welcome-card-btn"
+                    onClick={() => handleQuickPrompt(card.prompt)}
+                  >
+                    <div className="welcome-card-top">
+                      <span className="welcome-card-tag">{card.tag}</span>
+                    </div>
+                    <div className="welcome-card-title">{card.title}</div>
+                    <div className="welcome-card-subtitle">{card.subtitle}</div>
+                  </button>
+                ))}
+              </div>
             </div>
+          )}
 
-            {/* 2x2 Grid of rounded suggestion cards */}
-            <div className="suggestion-cards-grid">
-              <button
-                type="button"
-                className="suggestion-action-card"
-                onClick={() => handleQuickPrompt('Compare Big-O, Big-Omega, and Big-Theta notations in a comparison table')}
-              >
-                <div className="card-icon-wrap teal">
-                  <Table2 size={24} color="#14B8A6" />
-                </div>
-                <div className="card-title">Compare in a table</div>
-              </button>
-
-              <button
-                type="button"
-                className="suggestion-action-card"
-                onClick={() => handleQuickPrompt('Give me a high-yield exam preparation summary of the key concepts')}
-              >
-                <div className="card-icon-wrap indigo">
-                  <ClipboardList size={24} color="#4F46E5" />
-                </div>
-                <div className="card-title">Exam preparation</div>
-              </button>
-
-              <button
-                type="button"
-                className="suggestion-action-card"
-                onClick={() => handleQuickPrompt('Show a code example with runtime complexity and comments')}
-              >
-                <div className="card-icon-wrap teal">
-                  <Code2 size={24} color="#14B8A6" />
-                </div>
-                <div className="card-title">Code example</div>
-              </button>
-
-              <button
-                type="button"
-                className="suggestion-action-card"
-                onClick={() => handleQuickPrompt('Explain the core concepts in simple Hinglish with examples')}
-              >
-                <div className="card-icon-wrap indigo">
-                  <Languages size={24} color="#4F46E5" />
-                </div>
-                <div className="card-title">Ask in Hinglish</div>
-              </button>
-            </div>
-          </div>
-        )}
-
-        {messages.map((msg, index) => {
-          if (msg.role === 'user') {
+          {/* Message List */}
+          {messages.map((msg, index) => {
+            const isLatest = index === messages.length - 1;
             return (
-              <div key={index} className="msg user">
-                <div className="bubble">{msg.content}</div>
-              </div>
+              <ChatMessage
+                key={index}
+                message={msg}
+                index={index}
+                isLatest={isLatest}
+                isLoading={isLoading}
+                onSelectSource={handleSelectSource}
+                onRegenerate={handleRegenerate}
+                onFollowUpClick={handleQuickPrompt}
+                onNotify={showNotification}
+              />
             );
-          }
+          })}
 
-          if (!msg.content && index === messages.length - 1) return null;
-          return (
-            <div key={index} className="msg assistant">
-              <div className="role">
-                <Bot size={15} color="#4F46E5" />
-                <span>Campus AI</span>
+          {/* Typing Indicator / Skeleton loader during initial retrieval */}
+          {isLoading && messages.length > 0 && (!messages[messages.length - 1].content || messages[messages.length - 1].role === 'user') && (
+            <div className="msg-row assistant-row animate-fade-in">
+              <div className="msg-avatar bot-avatar">
+                <Sparkles size={16} className="animate-spin-slow text-indigo" />
               </div>
-              <MarkdownMessage content={msg.content} />
-              {msg.sources && msg.sources.length > 0 && (
-                <SourceCitation sources={msg.sources} />
-              )}
+              <div className="msg-card assistant-card loading-card">
+                <div className="loading-status-line">
+                  <span className="typing-dot" />
+                  <span className="typing-dot" />
+                  <span className="typing-dot" />
+                  <span className="loading-text">Retrieving matching course excerpts...</span>
+                </div>
+                <div className="skeleton-lines">
+                  <div className="skeleton-line full" />
+                  <div className="skeleton-line medium" />
+                  <div className="skeleton-line short" />
+                </div>
+              </div>
             </div>
-          );
-        })}
+          )}
 
-        {isLoading && (
-          <div className="msg assistant">
-            <div className="role">
-              <Sparkles size={15} color="#4F46E5" />
-              <span>Analyzing documents...</span>
-            </div>
-            <div className="typing-dots">
-              <div className="typing-dot" />
-              <div className="typing-dot" />
-              <div className="typing-dot" />
-            </div>
-          </div>
-        )}
-
-        <div ref={threadEndRef} />
-      </div>
-
-      <div className="composer-wrapper">
-        <div className="composer-container">
-          <div className="answer-mode-bar" role="toolbar" aria-label="Exam Answer Modes">
-            <span className="mode-bar-label">Mode:</span>
-            {ANSWER_MODES.map((mode) => (
-              <button
-                key={mode.id}
-                type="button"
-                className={`mode-chip ${answerMode === mode.id ? 'active' : ''}`}
-                onClick={() => onSelectAnswerMode && onSelectAnswerMode(mode.id)}
-                title={mode.description}
-              >
-                {mode.label}
-              </button>
-            ))}
-          </div>
-
-          <form onSubmit={handleSubmit} className="floating-composer-bar">
-            <textarea
-              ref={textareaRef}
-              rows={1}
-              value={input}
-              onChange={handleInputChange}
-              onKeyDown={handleKeyDown}
-              placeholder="Ask anything about your campus documents..."
-              disabled={isLoading}
-              className="floating-composer-input"
-            />
-
-            <div className="floating-composer-actions">
-              <button
-                type="button"
-                className="action-icon-btn"
-                title="Voice input"
-                onClick={() => {}}
-              >
-                <Mic size={18} />
-              </button>
-              <button
-                type="button"
-                className="action-icon-btn"
-                title="Attach document"
-                onClick={() => {}}
-              >
-                <Paperclip size={18} />
-              </button>
-              <button
-                className="send-btn-indigo"
-                type="submit"
-                disabled={isLoading || !input.trim()}
-                title="Send message"
-              >
-                <span>Send</span>
-                <ArrowRight size={15} />
-              </button>
-            </div>
-          </form>
-
-          <div className="composer-footer-note">
-            Grounded strictly in your indexed course materials • Exam-ready answers
-          </div>
+          <div ref={threadEndRef} />
         </div>
       </div>
+
+      {/* Floating Scroll to Bottom Button */}
+      {showScrollBottom && (
+        <button
+          type="button"
+          className="scroll-to-bottom-pill animate-bounce-short"
+          onClick={() => scrollToBottom('smooth')}
+          aria-label="Scroll to newest messages"
+          title="Scroll to bottom"
+        >
+          <ArrowDown size={14} />
+          <span>New messages</span>
+        </button>
+      )}
+
+      {/* Bottom Composer Area */}
+      <footer className="chat-bottom-dock">
+        <div className="chat-bottom-inner">
+          {/* Modern Chat Input Card */}
+          <ChatInput
+            onSendMessage={onSendMessage}
+            isLoading={isLoading}
+            onStopGenerating={onStopGenerating}
+            onNotify={showNotification}
+          />
+        </div>
+      </footer>
     </section>
   );
 }

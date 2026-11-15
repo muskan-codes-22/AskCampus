@@ -1,14 +1,14 @@
 import os
 import re
 import logging
-from typing import List, Optional
+from typing import List, Optional, Tuple, Any
 from langchain_nvidia_ai_endpoints import ChatNVIDIA
 from langchain_core.messages import SystemMessage, HumanMessage
 
 try:
-    from .config import NVIDIA_MODEL, MAX_CONTEXT_CHARS
+    from .config import NVIDIA_MODEL, GEMINI_MODEL, MAX_CONTEXT_CHARS
 except ImportError:
-    from config import NVIDIA_MODEL, MAX_CONTEXT_CHARS
+    from config import NVIDIA_MODEL, GEMINI_MODEL, MAX_CONTEXT_CHARS
 
 logger = logging.getLogger(__name__)
 
@@ -144,20 +144,92 @@ def strip_thinking_tags(text: str) -> str:
     return cleaned
 
 
-def create_llm(model_name: Optional[str] = None) -> ChatNVIDIA:
-    if not os.getenv("NVIDIA_API_KEY"):
-        raise RuntimeError(
-            "NVIDIA_API_KEY is missing. Check your .env file and ensure NVIDIA_API_KEY is defined."
-        )
+def extract_text_content(raw) -> str:
+    """Normalize text content across different LLM responses and streaming chunks."""
+    if hasattr(raw, "content"):
+        raw = raw.content
+    if isinstance(raw, list):
+        parts = []
+        for p in raw:
+            if isinstance(p, dict) and "text" in p:
+                parts.append(p["text"])
+            elif isinstance(p, str):
+                parts.append(p)
+        return "".join(parts)
+    return str(raw or "")
 
-    llm = ChatNVIDIA(
-        model=model_name or NVIDIA_MODEL,
-        temperature=0.2,
-        max_completion_tokens=2500,
-    )
-    if hasattr(llm, "_client"):
-        llm._client.timeout = 30
-    return llm
+
+def get_configured_llms() -> List[Tuple[str, Any]]:
+    """Return a list of initialized (provider_name, llm_instance) pairs in failover priority order."""
+    llms = []
+
+    # 1. Google Gemini
+    gemini_key = (os.getenv("GEMINI_API_KEY") or "").strip()
+    if gemini_key:
+        try:
+            from langchain_google_genai import ChatGoogleGenerativeAI
+            model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash").strip()
+            llm = ChatGoogleGenerativeAI(
+                model=model,
+                google_api_key=gemini_key,
+                temperature=0.2,
+            )
+            llms.append(("Google Gemini", llm))
+        except Exception as e:
+            logger.warning(f"[llm init] Could not initialize Gemini: {e}")
+
+    # 2. Groq Cloud or xAI Grok
+    groq_key = (os.getenv("GROQ_API_KEY") or os.getenv("GROK_API_KEY") or os.getenv("XAI_API_KEY") or "").strip()
+    if groq_key:
+        try:
+            if groq_key.startswith("xai-"):
+                from langchain_openai import ChatOpenAI
+                model = os.getenv("GROK_MODEL", "grok-2-latest").strip()
+                llm = ChatOpenAI(
+                    model=model,
+                    api_key=groq_key,
+                    base_url="https://api.x.ai/v1",
+                    temperature=0.2,
+                )
+                llms.append(("xAI Grok", llm))
+            else:
+                from langchain_groq import ChatGroq
+                model = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile").strip()
+                llm = ChatGroq(
+                    model=model,
+                    groq_api_key=groq_key,
+                    temperature=0.2,
+                )
+                llms.append(("Groq", llm))
+        except Exception as e:
+            logger.warning(f"[llm init] Could not initialize Groq/Grok: {e}")
+
+    # 3. NVIDIA NIM
+    nvidia_key = (os.getenv("NVIDIA_API_KEY") or "").strip()
+    if nvidia_key:
+        try:
+            from langchain_nvidia_ai_endpoints import ChatNVIDIA
+            model = os.getenv("NVIDIA_MODEL", "meta/llama-3.1-8b-instruct").strip()
+            llm = ChatNVIDIA(
+                model=model,
+                nvidia_api_key=nvidia_key,
+                temperature=0.2,
+                max_completion_tokens=2500,
+            )
+            llms.append(("NVIDIA NIM", llm))
+        except Exception as e:
+            logger.warning(f"[llm init] Could not initialize NVIDIA: {e}")
+
+    return llms
+
+
+def create_llm(model_name: Optional[str] = None):
+    available = get_configured_llms()
+    if not available:
+        raise RuntimeError(
+            "No active API keys found. Please set GEMINI_API_KEY, GROQ_API_KEY (or GROK_API_KEY), or NVIDIA_API_KEY in .env."
+        )
+    return available[0][1]
 
 
 def format_context(documents) -> str:
@@ -237,25 +309,23 @@ Student question:
         HumanMessage(content=human_prompt),
     ]
 
-    try:
-        response = llm.invoke(messages)
-    except Exception as exc:
-        logger.warning(f"[generation warning] Primary LLM failed ({exc}). Attempting fallback models...")
-        response = None
-        for fallback in ["nvidia/nemotron-3.5-bolt-e4b", "meta/llama-3.2-11b-vision-instruct"]:
-            try:
-                fallback_llm = create_llm(model_name=fallback)
-                response = fallback_llm.invoke(messages)
-                logger.info(f"[generation] Successfully generated answer using fallback: {fallback}")
-                break
-            except Exception as fb_exc:
-                logger.warning(f"[generation warning] Fallback model {fallback} failed: {fb_exc}")
+    configured = get_configured_llms()
+    response = None
+    last_error = None
+    for prov_name, active_llm in configured:
+        try:
+            response = active_llm.invoke(messages)
+            logger.info(f"[generation] Succeeded with provider: {prov_name}")
+            break
+        except Exception as exc:
+            logger.warning(f"[generation failover] {prov_name} failed: {exc}. Trying next provider...")
+            last_error = exc
 
-        if response is None:
-            logger.error(f"[generation error] All LLM models failed: {exc}", exc_info=True)
-            return "I couldn't generate an answer due to an upstream model error. Please verify your NVIDIA API key and permissions."
+    if response is None:
+        logger.error(f"[generation error] All LLM providers failed: {last_error}", exc_info=True)
+        return f"All AI providers failed: {last_error}. Please check your API keys."
 
-    raw_content = response.content if hasattr(response, "content") else str(response)
+    raw_content = extract_text_content(response)
     cleaned_answer = strip_thinking_tags(str(raw_content or "").strip())
 
     if not cleaned_answer:
@@ -310,25 +380,23 @@ Student question:
         HumanMessage(content=human_prompt),
     ]
 
-    try:
-        async for chunk in llm.astream(messages):
-            token = chunk.content if hasattr(chunk, "content") else str(chunk)
-            if token:
-                yield token
-    except Exception as exc:
-        logger.warning(f"[generation stream warning] Primary LLM stream failed: {exc}. Trying fallback...")
-        fallback_done = False
-        for fallback in ["nvidia/nemotron-3.5-bolt-e4b", "meta/llama-3.2-11b-vision-instruct"]:
-            try:
-                fallback_llm = create_llm(model_name=fallback)
-                async for chunk in fallback_llm.astream(messages):
-                    token = chunk.content if hasattr(chunk, "content") else str(chunk)
-                    if token:
-                        yield token
-                fallback_done = True
-                break
-            except Exception as fb_exc:
-                logger.warning(f"[generation stream warning] Fallback {fallback} failed: {fb_exc}")
+    configured = get_configured_llms()
+    stream_success = False
+    last_error = None
 
-        if not fallback_done:
-            yield "I encountered an error generating this answer. Please check your model configuration."
+    for prov_name, active_llm in configured:
+        try:
+            async for chunk in active_llm.astream(messages):
+                token = extract_text_content(chunk)
+                if token:
+                    yield token
+            stream_success = True
+            logger.info(f"[generation stream] Succeeded with provider: {prov_name}")
+            break
+        except Exception as exc:
+            logger.warning(f"[generation stream failover] {prov_name} failed: {exc}. Trying next provider...")
+            last_error = exc
+
+    if not stream_success:
+        logger.error(f"[generation stream error] All providers failed: {last_error}")
+        yield f"Generation failed across all available providers ({last_error}). Please check your API keys."

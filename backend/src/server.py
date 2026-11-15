@@ -56,7 +56,8 @@ async def lifespan(app: FastAPI):
     print("[startup] Initializing LLM...")
     try:
         llm = create_llm()
-        print(f"[startup] LLM initialized successfully with model: {NVIDIA_MODEL}")
+        active_model = getattr(llm, "model", getattr(llm, "model_name", "unknown"))
+        print(f"[startup] LLM initialized successfully with model: {active_model}")
     except Exception as exc:
         print(f"[startup warning] LLM initialization deferred: {exc}")
         llm = None
@@ -293,8 +294,13 @@ def chat_endpoint(request: ChatRequest):
 
     sources = _extract_source_previews(docs, answer=answer)
 
-    # Cache successful answer
-    query_cache[cache_key] = {"answer": answer, "sources": sources}
+    # Cache successful answer only if not an error message
+    is_error_response = any(
+        err_phrase in answer.lower()
+        for err_phrase in ["i encountered an error", "error generating", "forbidden", "upstream model error", "check your model configuration"]
+    )
+    if answer and not is_error_response:
+        query_cache[cache_key] = {"answer": answer, "sources": sources}
 
     return ChatResponse(answer=answer, sources=sources)
 
@@ -359,7 +365,11 @@ async def chat_stream_endpoint(request: ChatRequest):
         grounded_sources = _extract_source_previews(docs, answer=full_answer)
         yield f"event: sources\ndata: {json.dumps(grounded_sources)}\n\n"
 
-        if full_answer:
+        is_error_response = any(
+            err_phrase in full_answer.lower()
+            for err_phrase in ["i encountered an error", "error generating", "forbidden", "upstream model error", "check your model configuration"]
+        )
+        if full_answer and not is_error_response:
             query_cache[cache_key] = {"answer": full_answer, "sources": grounded_sources}
             try:
                 session_id = request.session_id or "default"

@@ -36,7 +36,8 @@ export async function askQuestionStream(
   answerMode = 'auto',
   onSources = null,
   onToken = null,
-  sessionId = 'default'
+  sessionId = 'default',
+  signal = null
 ) {
   const res = await fetch(`${API_BASE}/api/chat/stream`, {
     method: 'POST',
@@ -47,6 +48,7 @@ export async function askQuestionStream(
       answer_mode: answerMode,
       session_id: sessionId,
     }),
+    signal,
   });
 
   if (!res.ok) {

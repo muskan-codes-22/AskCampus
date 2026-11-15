@@ -1,0 +1,4 @@
+{
+  "device": "cpu",
+  "_comment": "Select computation device: 'gpu' (or 'cuda') for NVIDIA GPU acceleration, or 'cpu' for CPU processing."
+}

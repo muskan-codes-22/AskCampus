@@ -3,53 +3,92 @@ import {
   GraduationCap,
   Sparkles,
   ArrowRight,
-  BookOpen,
-  FileText,
-  Search,
   ShieldCheck,
+  Award,
+  FileCheck2,
+  BookOpen,
+  Search,
+  FileText,
   ChevronDown,
   Menu,
   X,
-  FileCheck2,
-  Award,
+  Sun,
+  Moon,
+  CheckCircle2,
+  XCircle,
+  HelpCircle,
+  Layers,
+  Zap,
+  Languages,
 } from 'lucide-react';
 
 /* ==========================================================================
-   CONFIGURATION
+   CONFIG & CONTENT DATA
    ========================================================================== */
 const CONFIG = {
   productName: 'CampusAI',
-  tagline: 'AI Study Assistant for College Students',
-  collegeName: 'Apex Institute of Technology',
-  collegeShort: 'AIT',
-  authorName: 'Muskan',
+  tagline: 'Syllabus-Grounded AI Study Assistant',
   currentYear: 2026,
 };
 
 const NAV_LINKS = [
   { label: 'Features', href: '#features' },
   { label: 'How It Works', href: '#how-it-works' },
+  { label: 'Comparison', href: '#comparison' },
   { label: 'FAQ', href: '#faq' },
+];
+
+const STATS = [
+  {
+    number: '2 / 5 / 10',
+    unit: 'Mark Formats',
+    label: 'Adaptive answer depth formatted for university exams',
+    icon: Award,
+  },
+  {
+    number: '100%',
+    unit: 'Answers Cited',
+    label: 'Every point traced to source PDF filename and page',
+    icon: FileCheck2,
+  },
+  {
+    number: 'Bilingual',
+    unit: 'Hinglish + English',
+    label: 'Ask in natural conversational terms or technical terms',
+    icon: Languages,
+  },
+  {
+    number: 'Zero',
+    unit: 'Hallucinations',
+    label: 'Strictly restricted to your uploaded syllabus materials',
+    icon: ShieldCheck,
+  },
 ];
 
 const BENEFITS = [
   {
     icon: ShieldCheck,
+    colorScheme: 'indigo',
     title: 'Syllabus-grounded answers',
     description:
-      'Every response is drawn exclusively from your department\'s lecture slides, notes, and past papers — not the open internet.',
+      'Every response is drawn exclusively from your uploaded lecture slides, notes, and past papers — not the open internet.',
+    tag: 'Strict Grounding',
   },
   {
     icon: Award,
+    colorScheme: 'amber',
     title: 'Exam-ready formatting',
     description:
-      'Ask for 2, 5, or 10-mark answers. CampusAI adapts depth, structure, and citations to match your university\'s rubric.',
+      'Ask for 2, 5, or 10-mark answers. CampusAI adapts depth, structure, and citations to match your university’s rubric.',
+    tag: 'Marks Rubric',
   },
   {
     icon: FileCheck2,
+    colorScheme: 'emerald',
     title: 'Cited to the page',
     description:
       'Every claim links back to the exact source document and slide number, so you can verify before your exam.',
+    tag: 'Page-Level Citations',
   },
 ];
 
@@ -57,350 +96,215 @@ const STEPS = [
   {
     number: '01',
     icon: BookOpen,
-    title: 'Material pre-loaded by faculty',
+    title: 'Upload your course PDFs',
     description:
-      'Professors upload syllabus PDFs, lecture slides, and past exam papers once at the start of semester. No manual uploads for students.',
+      'Drop your lecture slides, syllabus PDFs, textbook chapters, and past exam papers into the knowledge base.',
+    previewTitle: 'Knowledge Base Indexing',
+    previewBadge: '15 Chunks Indexed',
+    previewSnippet: 'DAA_Simple_Notes.pdf • 8 pages indexed',
   },
   {
     number: '02',
     icon: Search,
     title: 'Ask in plain language',
     description:
-      'Type your question in English or Hinglish. Pick a mark-weight (2 / 5 / 10 marks) or ask for a quick revision.',
+      'Type your question in natural English or colloquial Hinglish. Request specific exam depths, pseudocode, or comparison tables.',
+    previewTitle: 'Natural Language Query',
+    previewBadge: 'Hinglish + English',
+    previewSnippet: '“Explain Dijkstra’s algorithm with time complexity”',
   },
   {
     number: '03',
     icon: FileText,
-    title: 'Get a structured, cited answer',
+    title: 'Get cited, exam-ready answers',
     description:
-      'Receive an exam-ready answer formatted with headings, code, and tables — each point traced back to the original source.',
+      'Receive structured answers with bold headings, clean bullet points, and clickable page chips linking directly to source excerpts.',
+    previewTitle: 'Cited Answer Preview',
+    previewBadge: 'Grounded RAG',
+    previewSnippet: '“DAA_Simple_Notes.pdf: p.3 • p.6 • p.7”',
+  },
+];
+
+const COMPARISONS = [
+  {
+    feature: 'Knowledge Source',
+    generic: 'Generic public internet data (often outdated or irrelevant)',
+    campusAi: 'Strictly your uploaded course slides, notes, and textbook PDFs',
+  },
+  {
+    feature: 'Accuracy & Trust',
+    generic: 'Prone to hallucinations, invented equations, and fake citations',
+    campusAi: 'Zero hallucinations — replies "Not found" if missing from notes',
+  },
+  {
+    feature: 'Page-Level Citations',
+    generic: 'None, or links to random blog posts and generic websites',
+    campusAi: 'Verifiable chips linking to exact PDF filenames and page numbers',
+  },
+  {
+    feature: 'Exam Structuring',
+    generic: 'Generic paragraphs with no concept of marks rubrics',
+    campusAi: 'Structured for university scoring with definitions, steps, and tables',
+  },
+  {
+    feature: 'Language Understanding',
+    generic: 'Translates awkwardly or loses technical college context',
+    campusAi: 'Natural Hinglish & English while retaining technical pseudocode',
   },
 ];
 
 const FAQS = [
   {
     q: 'Where do the answers come from?',
-    a: 'Answers come exclusively from documents uploaded by your department faculty for each subject. Every answer cites the exact source filename and page/slide number so you can verify it directly.',
+    a: 'Every answer is retrieved strictly from the course PDFs and lecture notes you or your faculty upload to the PDF Knowledge Base. CampusAI uses hybrid BM25 lexical keyword search and dense semantic embeddings to locate the exact chunk.',
   },
   {
-    q: "What if my question isn't in the course notes?",
-    a: 'CampusAI will honestly reply that the topic was not found in the indexed material. It is strictly programmed never to invent facts or hallucinate outside the indexed syllabus.',
+    q: "What if my question isn't in the uploaded course notes?",
+    a: 'CampusAI will clearly state that the topic could not be found in the indexed material. It is strictly constrained never to invent facts, make assumptions, or hallucinate outside your syllabus.',
   },
   {
-    q: 'Can I ask in Hindi or Hinglish?',
-    a: 'Yes. Ask in Hinglish and CampusAI responds naturally while preserving technical terminology, pseudocode, and the academic structure required for exams.',
+    q: 'Can I ask questions in Hindi or Hinglish?',
+    a: 'Yes! You can ask in conversational Hinglish (e.g. "Dijkstra algorithm ka simple example do") and CampusAI will respond naturally with clear intuition while maintaining precise academic terminology and pseudocode.',
   },
   {
-    q: 'Who manages the course material?',
-    a: 'Professors and department administrators upload curated course packets once per semester. Students only need to ask questions — no file management required.',
+    q: 'Does CampusAI show the exact page and slide numbers?',
+    a: 'Yes. Below every response, CampusAI displays a grouped citation row showing the source document name and clickable page chips (e.g. DAA_Simple_Notes.pdf: p.3 · p.6) with the extracted lecture excerpt.',
+  },
+  {
+    q: 'Can I upload multiple subjects and textbooks?',
+    a: 'Yes. You can upload multiple PDFs across all your university subjects. The hybrid retrieval engine automatically filters and pulls relevant context from the appropriate documents.',
+  },
+  {
+    q: 'Is my data kept private to my workspace?',
+    a: 'All documents, vector indexes, and chat sessions are processed locally within your instance. Your documents are never shared or used to train public foundation models.',
   },
 ];
 
 /* ==========================================================================
-   SHARED STYLES
-   ========================================================================== */
-const SHARED_STYLES = `
-  .lp-container {
-    max-width: 1100px;
-    margin: 0 auto;
-    padding: 0 28px;
-  }
-  .lp-btn-primary {
-    border-radius: 10px;
-    border: none;
-    background: var(--lp-primary);
-    color: white;
-    font-weight: 600;
-    cursor: pointer;
-    transition: background 0.15s, transform 0.15s;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    font-family: var(--lp-font-body);
-  }
-  .lp-btn-primary:hover {
-    background: var(--lp-primary-hover);
-    transform: translateY(-1px);
-  }
-  .lp-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 5px 13px;
-    border-radius: 99px;
-    background: var(--lp-primary-soft);
-    border: 1px solid var(--lp-border);
-    color: var(--lp-primary);
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.01em;
-  }
-  .lp-section-eyebrow {
-    font-size: 11.5px;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--lp-highlight);
-    margin: 0 0 12px 0;
-  }
-  .lp-section-heading {
-    font-family: var(--lp-font-heading);
-    font-size: clamp(1.65rem, 3.5vw, 2.4rem);
-    font-weight: 600;
-    color: var(--lp-text);
-    letter-spacing: -0.03em;
-    line-height: 1.2;
-    margin: 0 0 14px 0;
-  }
-  .lp-section-sub {
-    font-size: 15.5px;
-    color: var(--lp-muted);
-    line-height: 1.7;
-    max-width: 520px;
-    margin: 0 auto;
-  }
-  .lp-card {
-    background: var(--lp-card);
-    border: 1px solid var(--lp-border);
-    box-shadow: var(--lp-shadow);
-  }
-  .lp-benefit-card {
-    background: var(--lp-card);
-    border: 1px solid var(--lp-border);
-    border-radius: 16px;
-    padding: 28px;
-    box-shadow: var(--lp-shadow);
-    transition: transform 0.2s, box-shadow 0.2s;
-  }
-  .lp-benefit-card:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 8px 24px rgba(0,0,0,0.08);
-  }
-  .lp-step-card {
-    background: var(--lp-card);
-    border: 1px solid var(--lp-border);
-    border-radius: 16px;
-    padding: 28px;
-    box-shadow: var(--lp-shadow);
-    height: 100%;
-    box-sizing: border-box;
-  }
-  .lp-benefits-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 20px;
-  }
-  .lp-steps-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 20px;
-    position: relative;
-  }
-  .lp-chat-preview-wrap {
-    animation: lp-rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
-    animation-delay: 0.15s;
-  }
-  @keyframes lp-rise {
-    from { opacity: 0; transform: translateY(20px); }
-    to   { opacity: 1; transform: translateY(0); }
-  }
-  .lp-nav-desktop {
-    display: flex !important;
-  }
-  .lp-nav-mobile {
-    display: none !important;
-  }
-  @media (max-width: 768px) {
-    .lp-benefits-grid {
-      grid-template-columns: 1fr;
-    }
-    .lp-steps-grid {
-      grid-template-columns: 1fr;
-    }
-    .lp-nav-desktop {
-      display: none !important;
-    }
-    .lp-nav-mobile {
-      display: flex !important;
-    }
-    .lp-container {
-      padding: 0 18px;
-    }
-  }
-`;
-
-/* ==========================================================================
-   NAVBAR
+   COMPONENT: NAVBAR
    ========================================================================== */
 function Navbar({ darkMode, setDarkMode, onStartStudying }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 12);
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    const handleScroll = () => {
+      setScrolled(window.scrollY > 20);
+    };
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
   return (
-    <header
-      style={{
-        position: 'sticky',
-        top: 0,
-        zIndex: 50,
-        width: '100%',
-        transition: 'background 0.25s, border-color 0.25s, box-shadow 0.25s',
-        background: scrolled ? 'var(--lp-bg)' : 'transparent',
-        borderBottom: scrolled ? '1px solid var(--lp-border)' : '1px solid transparent',
-        boxShadow: scrolled ? 'var(--lp-shadow)' : 'none',
-        backdropFilter: scrolled ? 'blur(12px)' : 'none',
-        WebkitBackdropFilter: scrolled ? 'blur(12px)' : 'none',
-      }}
-    >
-      <div className="lp-container" style={{ height: 64, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+    <header className={`lp-navbar ${scrolled ? 'scrolled' : ''}`}>
+      <div className="lp-container lp-nav-inner">
         {/* Brand */}
-        <a href="#" style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none' }}>
-          <div style={{
-            width: 36, height: 36, borderRadius: 10,
-            background: 'var(--lp-primary)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-          }}>
-            <GraduationCap size={18} strokeWidth={1.5} color="white" />
+        <a href="#" className="lp-brand" aria-label="CampusAI Home">
+          <div className="lp-brand-icon">
+            <GraduationCap size={20} strokeWidth={2} />
           </div>
-          <span style={{
-            fontFamily: 'var(--lp-font-heading)',
-            fontWeight: 600, fontSize: 18,
-            color: 'var(--lp-text)', letterSpacing: '-0.02em',
-          }}>
-            {CONFIG.productName}
-          </span>
+          <span className="lp-brand-name">CampusAI</span>
         </a>
 
-        {/* Desktop nav */}
-        <nav className="lp-nav-desktop" style={{ gap: 32, alignItems: 'center' }}>
+        {/* Desktop Links */}
+        <nav className="lp-desktop-links" aria-label="Landing Navigation">
           {NAV_LINKS.map((link) => (
-            <a
-              key={link.label}
-              href={link.href}
-              style={{
-                fontSize: 14, fontWeight: 500,
-                color: 'var(--lp-muted)', textDecoration: 'none',
-                transition: 'color 0.15s',
-              }}
-              onMouseEnter={e => (e.currentTarget.style.color = 'var(--lp-text)')}
-              onMouseLeave={e => (e.currentTarget.style.color = 'var(--lp-muted)')}
-            >
+            <a key={link.label} href={link.href} className="lp-nav-link">
               {link.label}
             </a>
           ))}
         </nav>
 
-        {/* Actions desktop */}
-        <div className="lp-nav-desktop" style={{ alignItems: 'center', gap: 12 }}>
+        {/* Desktop Action Buttons */}
+        <div className="lp-nav-actions">
           <button
             type="button"
+            className="lp-theme-toggle"
             onClick={() => setDarkMode(!darkMode)}
-            aria-label="Toggle theme"
-            style={{
-              padding: '7px 8px', borderRadius: 8, border: 'none',
-              background: 'transparent', cursor: 'pointer',
-              color: 'var(--lp-muted)', fontSize: 16,
-              transition: 'color 0.15s',
-            }}
+            aria-label={darkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+            title={darkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
           >
-            {darkMode ? '☀' : '🌙'}
+            {darkMode ? <Sun size={17} /> : <Moon size={17} />}
           </button>
+
           <button
             type="button"
+            className="lp-btn-ghost"
             onClick={onStartStudying}
-            style={{
-              padding: '8px 16px', borderRadius: 8, border: 'none',
-              background: 'transparent', cursor: 'pointer',
-              fontSize: 14, fontWeight: 500, color: 'var(--lp-text)',
-              transition: 'color 0.15s', fontFamily: 'var(--lp-font-body)',
-            }}
-            onMouseEnter={e => (e.currentTarget.style.color = 'var(--lp-primary)')}
-            onMouseLeave={e => (e.currentTarget.style.color = 'var(--lp-text)')}
           >
             Log in
           </button>
+
           <button
             type="button"
+            className="lp-btn-primary lp-nav-cta"
             onClick={onStartStudying}
-            className="lp-btn-primary"
-            style={{ padding: '9px 20px', fontSize: 14 }}
           >
-            Get Started
+            <span>Get Started</span>
+            <ArrowRight size={15} />
           </button>
         </div>
 
-        {/* Mobile hamburger */}
-        <div className="lp-nav-mobile" style={{ gap: 8, alignItems: 'center' }}>
+        {/* Mobile Hamburger & Theme Toggle */}
+        <div className="lp-mobile-triggers">
           <button
             type="button"
+            className="lp-theme-toggle"
             onClick={() => setDarkMode(!darkMode)}
             aria-label="Toggle theme"
-            style={{ padding: 8, background: 'none', border: 'none', cursor: 'pointer', color: 'var(--lp-muted)', fontSize: 16 }}
           >
-            {darkMode ? '☀' : '🌙'}
+            {darkMode ? <Sun size={18} /> : <Moon size={18} />}
           </button>
+
           <button
             type="button"
+            className="lp-hamburger-btn"
             onClick={() => setMenuOpen(!menuOpen)}
-            aria-label="Menu"
-            style={{ padding: 8, background: 'none', border: 'none', cursor: 'pointer', color: 'var(--lp-text)' }}
+            aria-label={menuOpen ? 'Close Menu' : 'Open Menu'}
+            aria-expanded={menuOpen}
           >
-            {menuOpen ? <X size={22} strokeWidth={1.5} /> : <Menu size={22} strokeWidth={1.5} />}
+            {menuOpen ? <X size={22} /> : <Menu size={22} />}
           </button>
         </div>
       </div>
 
-      {/* Mobile drawer */}
+      {/* Mobile Drawer */}
       {menuOpen && (
-        <div style={{
-          borderTop: '1px solid var(--lp-border)',
-          background: 'var(--lp-bg)',
-          padding: '20px 24px 24px',
-          display: 'flex', flexDirection: 'column', gap: 0,
-        }}>
-          {NAV_LINKS.map(link => (
-            <a
-              key={link.label}
-              href={link.href}
-              onClick={() => setMenuOpen(false)}
-              style={{
-                display: 'block', padding: '13px 0',
-                fontSize: 15, fontWeight: 500,
-                color: 'var(--lp-text)', textDecoration: 'none',
-                borderBottom: '1px solid var(--lp-border)',
-              }}
-            >
-              {link.label}
-            </a>
-          ))}
-          <div style={{ paddingTop: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <button
-              type="button"
-              onClick={() => { setMenuOpen(false); onStartStudying(); }}
-              style={{
-                padding: '12px', borderRadius: 10,
-                border: '1px solid var(--lp-border)',
-                background: 'none', cursor: 'pointer',
-                fontSize: 14, fontWeight: 500, color: 'var(--lp-text)',
-                fontFamily: 'var(--lp-font-body)',
-              }}
-            >
-              Log in
-            </button>
-            <button
-              type="button"
-              onClick={() => { setMenuOpen(false); onStartStudying(); }}
-              className="lp-btn-primary"
-              style={{ padding: 13, fontSize: 15 }}
-            >
-              Get Started
-            </button>
+        <div className="lp-mobile-drawer animate-fade-in">
+          <div className="lp-container lp-mobile-drawer-inner">
+            {NAV_LINKS.map((link) => (
+              <a
+                key={link.label}
+                href={link.href}
+                className="lp-mobile-link"
+                onClick={() => setMenuOpen(false)}
+              >
+                {link.label}
+              </a>
+            ))}
+            <div className="lp-mobile-drawer-btns">
+              <button
+                type="button"
+                className="lp-btn-secondary w-full"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onStartStudying();
+                }}
+              >
+                Log in
+              </button>
+              <button
+                type="button"
+                className="lp-btn-primary w-full"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onStartStudying();
+                }}
+              >
+                <span>Get Started Free</span>
+                <ArrowRight size={15} />
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -409,227 +313,142 @@ function Navbar({ darkMode, setDarkMode, onStartStudying }) {
 }
 
 /* ==========================================================================
-   HERO
+   COMPONENT: HERO & BROWSER MOCKUP
    ========================================================================== */
 function Hero({ onStartStudying }) {
   return (
-    <section style={{ padding: '80px 0 0', background: 'var(--lp-bg)', overflow: 'hidden' }}>
-      <div className="lp-container">
-        {/* Badge */}
-        <div style={{ textAlign: 'center', marginBottom: 28 }}>
-          <span className="lp-badge">
-            <Sparkles size={12} strokeWidth={1.5} />
-            Syllabus-Grounded RAG &middot; {CONFIG.collegeShort} Edition
-          </span>
+    <section className="lp-hero-section">
+      {/* Background radial ambient glow */}
+      <div className="lp-hero-ambient-glow" aria-hidden="true" />
+
+      <div className="lp-container lp-hero-container">
+        {/* Eyebrow Badge */}
+        <div className="lp-hero-eyebrow-wrap">
+          <div className="lp-eyebrow-badge">
+            <Sparkles size={14} className="lp-eyebrow-icon" />
+            <span>Built for university exams</span>
+          </div>
         </div>
 
-        {/* Headline */}
-        <h1 style={{
-          fontFamily: 'var(--lp-font-heading)',
-          fontSize: 'clamp(2.2rem, 5vw, 3.75rem)',
-          fontWeight: 600,
-          color: 'var(--lp-text)',
-          letterSpacing: '-0.03em',
-          lineHeight: 1.15,
-          textAlign: 'center',
-          maxWidth: 760,
-          margin: '0 auto',
-        }}>
-          Your professors&rsquo; notes,{' '}
-          <span style={{ color: 'var(--lp-primary)' }}>answered instantly.</span>
+        {/* Main Headline */}
+        <h1 className="lp-hero-headline">
+          Ask your notes.{' '}
+          <span className="lp-gradient-headline">Get exam-ready answers.</span>
         </h1>
 
-        {/* Sub-headline */}
-        <p style={{
-          marginTop: 20,
-          fontSize: 17,
-          lineHeight: 1.7,
-          color: 'var(--lp-muted)',
-          textAlign: 'center',
-          maxWidth: 520,
-          margin: '20px auto 0',
-        }}>
-          CampusAI answers exam questions directly from your course material &mdash;
-          lecture slides, past papers, and lab notes &mdash; with the exact source cited.
+        {/* Subtitle */}
+        <p className="lp-hero-subtitle">
+          CampusAI answers questions directly from your uploaded course slides, notes, and past papers — with exact page citations and syllabus-grounded depth.
         </p>
 
-        {/* CTAs */}
-        <div style={{
-          marginTop: 36,
-          display: 'flex', flexWrap: 'wrap', gap: 12,
-          justifyContent: 'center', alignItems: 'center',
-        }}>
+        {/* Action Buttons */}
+        <div className="lp-hero-cta-group">
           <button
             type="button"
+            className="lp-btn-primary lp-hero-btn-main"
             onClick={onStartStudying}
-            className="lp-btn-primary"
-            style={{ padding: '13px 28px', fontSize: 15 }}
           >
-            Start Studying
-            <ArrowRight size={16} strokeWidth={1.5} />
+            <span>Get Started Free</span>
+            <ArrowRight size={17} />
           </button>
-          <a
-            href="#how-it-works"
-            style={{
-              padding: '13px 24px', borderRadius: 10,
-              border: '1px solid var(--lp-border)',
-              background: 'var(--lp-card)',
-              fontSize: 15, fontWeight: 500,
-              color: 'var(--lp-text)', textDecoration: 'none',
-              transition: 'border-color 0.15s',
-            }}
-            onMouseEnter={e => (e.currentTarget.style.borderColor = 'var(--lp-text)')}
-            onMouseLeave={e => (e.currentTarget.style.borderColor = 'var(--lp-border)')}
-          >
-            See how it works
+
+          <a href="#how-it-works" className="lp-btn-secondary lp-hero-btn-sub">
+            <span>See how it works</span>
           </a>
         </div>
 
-        {/* Trust line */}
-        <p style={{
-          marginTop: 20, fontSize: 12.5,
-          color: 'var(--lp-muted)', textAlign: 'center',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-        }}>
-          <ShieldCheck size={14} strokeWidth={1.5} style={{ color: 'var(--lp-primary)', flexShrink: 0 }} />
-          Built for {CONFIG.collegeName} &middot; Department of Computer Science &amp; Engineering
-        </p>
+        {/* Trust Line */}
+        <div className="lp-hero-trust-line">
+          <ShieldCheck size={16} className="lp-trust-icon" />
+          <span>Grounded in your syllabus &middot; Cited to the page &middot; Zero hallucinations</span>
+        </div>
 
-        {/* Chat Preview */}
-        <div style={{ marginTop: 60, position: 'relative' }}>
-          <div style={{
-            position: 'absolute', bottom: 0, left: 0, right: 0, height: 120,
-            background: 'linear-gradient(to bottom, transparent, var(--lp-bg))',
-            zIndex: 2, pointerEvents: 'none',
-          }} />
-          <div className="lp-card lp-chat-preview-wrap" style={{
-            maxWidth: 760, margin: '0 auto',
-            overflow: 'hidden', borderRadius: '16px 16px 0 0',
-          }}>
-            {/* Window chrome */}
-            <div style={{
-              padding: '14px 18px', background: 'var(--lp-bg-alt)',
-              borderBottom: '1px solid var(--lp-border)',
-              display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <div style={{ display: 'flex', gap: 5 }}>
-                  {['#e06b6b', '#e0bc6b', '#6bd17d'].map((c, i) => (
-                    <div key={i} style={{ width: 10, height: 10, borderRadius: '50%', background: c }} />
-                  ))}
-                </div>
-                <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--lp-text)', marginLeft: 4 }}>
-                  {CONFIG.productName} &middot; DAA Unit 4
-                </span>
+        {/* Browser Mockup of the Chat UI */}
+        <div className="lp-mockup-wrapper">
+          <div className="lp-mockup-glow" aria-hidden="true" />
+
+          <div className="lp-browser-frame">
+            {/* Window Chrome Header */}
+            <div className="lp-browser-chrome">
+              <div className="lp-window-dots">
+                <span className="dot red" />
+                <span className="dot yellow" />
+                <span className="dot green" />
               </div>
-              <span style={{
-                fontSize: 11, fontWeight: 600, color: 'var(--lp-primary)',
-                background: 'var(--lp-primary-soft)', padding: '2px 10px',
-                borderRadius: 99, border: '1px solid var(--lp-border)',
-              }}>
-                Index Active
-              </span>
+
+              <div className="lp-browser-title-pill">
+                <GraduationCap size={13} className="text-indigo" />
+                <span>CampusAI Workspace &middot; PDF Knowledge Base</span>
+              </div>
+
+              <div className="lp-browser-status">
+                <span className="status-dot" />
+                <span>Index Ready (2 Docs)</span>
+              </div>
             </div>
 
-            {/* Messages */}
-            <div style={{ padding: '24px 20px', display: 'flex', flexDirection: 'column', gap: 20 }}>
-              {/* User bubble */}
-              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                <div style={{
-                  maxWidth: '80%', background: 'var(--lp-primary)', color: 'white',
-                  borderRadius: '16px 16px 4px 16px',
-                  padding: '10px 15px', fontSize: 13.5, fontWeight: 500, lineHeight: 1.5,
-                }}>
-                  Compare Prim&rsquo;s and Kruskal&rsquo;s MST algorithm for 5 marks
+            {/* Chat Canvas */}
+            <div className="lp-mockup-canvas">
+              {/* User Message Bubble */}
+              <div className="lp-mockup-msg user">
+                <div className="lp-mockup-bubble user">
+                  Explain Dijkstra's Algorithm with time complexity and a step-by-step example.
                 </div>
               </div>
 
-              {/* Assistant bubble */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <div style={{
-                    width: 24, height: 24, borderRadius: 6,
-                    background: 'var(--lp-primary-soft)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  }}>
-                    <GraduationCap size={13} strokeWidth={1.5} style={{ color: 'var(--lp-primary)' }} />
+              {/* AI Assistant Message Card */}
+              <div className="lp-mockup-msg assistant">
+                <div className="lp-mockup-bot-header">
+                  <div className="lp-mockup-avatar">
+                    <GraduationCap size={14} />
                   </div>
-                  <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--lp-text)' }}>CampusAI</span>
-                  <span style={{
-                    fontSize: 11, color: 'var(--lp-muted)',
-                    background: 'var(--lp-bg-alt)', padding: '2px 8px',
-                    borderRadius: 6, border: '1px solid var(--lp-border)',
-                  }}>5-Marks Mode</span>
+                  <span className="lp-mockup-bot-name">CampusAI</span>
+                  <span className="lp-mockup-badge">Grounded RAG</span>
                 </div>
-                <div style={{
-                  background: 'var(--lp-bg)', border: '1px solid var(--lp-border)',
-                  borderRadius: '4px 16px 16px 16px', padding: '14px 16px',
-                  display: 'flex', flexDirection: 'column', gap: 12,
-                }}>
-                  <p style={{ fontSize: 13, color: 'var(--lp-text)', fontWeight: 600, margin: 0 }}>
-                    Both algorithms find a Minimum Spanning Tree for a connected weighted graph, but differ in their greedy selection strategy:
+
+                <div className="lp-mockup-answer-card">
+                  <div className="lp-mockup-heading">
+                    ## Dijkstra's Single-Source Shortest Path Algorithm
+                  </div>
+
+                  <p className="lp-mockup-text">
+                    Dijkstra's algorithm finds the shortest path from a starting source node to all other vertices in a weighted graph with <strong>non-negative edge weights</strong>.
                   </p>
-                  <div style={{ overflowX: 'auto', borderRadius: 8, border: '1px solid var(--lp-border)' }}>
-                    <table style={{ width: '100%', fontSize: 12, borderCollapse: 'collapse' }}>
-                      <thead>
-                        <tr style={{ background: 'var(--lp-bg-alt)', borderBottom: '1px solid var(--lp-border)' }}>
-                          {['Feature', "Prim's", "Kruskal's"].map(h => (
-                            <th key={h} style={{ padding: '8px 10px', textAlign: 'left', fontWeight: 600, color: 'var(--lp-text)', whiteSpace: 'nowrap' }}>{h}</th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {[
-                          ['Approach', 'Grows from one vertex', 'Adds global min-edge'],
-                          ['Data Struct', 'Priority Queue', 'Disjoint Set (DSU)'],
-                          ['Time', 'O(E log V)', 'O(E log E)'],
-                          ['Best For', 'Dense graphs', 'Sparse graphs'],
-                        ].map(([a, b, c], i) => (
-                          <tr key={i} style={{ borderBottom: '1px solid var(--lp-border)', background: i % 2 === 1 ? 'var(--lp-bg-alt)' : 'transparent' }}>
-                            <td style={{ padding: '7px 10px', fontWeight: 600, color: 'var(--lp-text)', fontSize: 12 }}>{a}</td>
-                            <td style={{ padding: '7px 10px', color: 'var(--lp-muted)', fontSize: 12 }}>{b}</td>
-                            <td style={{ padding: '7px 10px', color: 'var(--lp-muted)', fontSize: 12 }}>{c}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, paddingTop: 4, borderTop: '1px solid var(--lp-border)' }}>
-                    <span style={{
-                      display: 'inline-flex', alignItems: 'center', gap: 5,
-                      padding: '3px 10px', borderRadius: 6,
-                      background: 'var(--lp-primary-soft)', border: '1px solid var(--lp-border)',
-                      fontSize: 11, fontWeight: 500, color: 'var(--lp-primary)',
-                    }}>
-                      <FileText size={11} strokeWidth={1.5} />
-                      DAA_Unit4_MST.pptx &middot; Slide 12
-                    </span>
-                    <span style={{
-                      display: 'inline-flex', alignItems: 'center', gap: 5,
-                      padding: '3px 10px', borderRadius: 6,
-                      background: 'var(--lp-bg-alt)', border: '1px solid var(--lp-border)',
-                      fontSize: 11, fontWeight: 500, color: 'var(--lp-muted)',
-                    }}>
-                      Cormen CLRS &sect;23.2
-                    </span>
-                  </div>
-                </div>
-              </div>
 
-              {/* Fake input bar */}
-              <div style={{
-                display: 'flex', gap: 8, alignItems: 'center',
-                background: 'var(--lp-bg-alt)', border: '1px solid var(--lp-border)',
-                borderRadius: 10, padding: '10px 14px',
-              }}>
-                <span style={{ flex: 1, fontSize: 13, color: 'var(--lp-muted)' }}>
-                  Ask next: &ldquo;Write pseudocode for Kruskal&rsquo;s...&rdquo;
-                </span>
-                <div style={{
-                  width: 28, height: 28, borderRadius: 7, background: 'var(--lp-primary)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-                }}>
-                  <ArrowRight size={13} strokeWidth={2} color="white" />
+                  <div className="lp-mockup-bullet-list">
+                    <div className="lp-bullet-item">
+                      <span className="bullet-dot" />
+                      <div>
+                        <strong>Greedy Choice Strategy:</strong> Always extracts the vertex with minimum tentative distance from a Priority Queue / Min-Heap.
+                      </div>
+                    </div>
+                    <div className="lp-bullet-item">
+                      <span className="bullet-dot" />
+                      <div>
+                        <strong>Edge Relaxation:</strong> If <code>dist[u] + weight(u, v) &lt; dist[v]</code>, update <code>dist[v]</code> and re-insert into the queue.
+                      </div>
+                    </div>
+                    <div className="lp-bullet-item">
+                      <span className="bullet-dot" />
+                      <div>
+                        <strong>Time Complexity:</strong> <code>O((V + E) log V)</code> using binary min-heap representation.
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Grouped Source Citation Pill in Mockup */}
+                  <div className="lp-mockup-sources">
+                    <div className="lp-mockup-source-title">
+                      <BookOpen size={12} className="text-indigo" />
+                      <span>Sources &middot; 1 document &middot; 3 pages verified</span>
+                    </div>
+                    <div className="lp-mockup-chips-row">
+                      <span className="lp-mockup-chip-name">DAA_Simple_Notes.pdf:</span>
+                      <span className="lp-mockup-chip">p.2</span>
+                      <span className="lp-mockup-chip">p.3</span>
+                      <span className="lp-mockup-chip active">p.6</span>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -641,42 +460,25 @@ function Hero({ onStartStudying }) {
 }
 
 /* ==========================================================================
-   BENEFITS
+   COMPONENT: STATS STRIP
    ========================================================================== */
-function Benefits() {
+function StatsStrip() {
   return (
-    <section id="features" style={{ padding: '96px 0', background: 'var(--lp-bg)' }}>
+    <section className="lp-stats-section">
       <div className="lp-container">
-        <div style={{ textAlign: 'center', marginBottom: 56 }}>
-          <p className="lp-section-eyebrow">Why CampusAI</p>
-          <h2 className="lp-section-heading">Built for how university exams actually work</h2>
-          <p className="lp-section-sub">
-            Not a general-purpose chatbot. A study tool tuned for your department&rsquo;s syllabus, marking scheme, and exam format.
-          </p>
-        </div>
-
-        <div className="lp-benefits-grid">
-          {BENEFITS.map((b, i) => {
-            const Icon = b.icon;
+        <div className="lp-stats-grid">
+          {STATS.map((stat, idx) => {
+            const Icon = stat.icon;
             return (
-              <div key={i} className="lp-benefit-card">
-                <div style={{
-                  width: 44, height: 44, borderRadius: 12,
-                  background: 'var(--lp-primary-soft)', border: '1px solid var(--lp-border)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  marginBottom: 20,
-                }}>
-                  <Icon size={20} strokeWidth={1.5} style={{ color: 'var(--lp-primary)' }} />
+              <div key={idx} className="lp-stat-card">
+                <div className="lp-stat-icon-wrap">
+                  <Icon size={20} />
                 </div>
-                <h3 style={{
-                  fontFamily: 'var(--lp-font-heading)', fontSize: 18, fontWeight: 600,
-                  color: 'var(--lp-text)', marginBottom: 10, letterSpacing: '-0.01em',
-                }}>
-                  {b.title}
-                </h3>
-                <p style={{ fontSize: 14.5, color: 'var(--lp-muted)', lineHeight: 1.7, margin: 0 }}>
-                  {b.description}
-                </p>
+                <div className="lp-stat-numbers">
+                  <span className="lp-stat-val">{stat.number}</span>
+                  <span className="lp-stat-unit">{stat.unit}</span>
+                </div>
+                <p className="lp-stat-label">{stat.label}</p>
               </div>
             );
           })}
@@ -687,55 +489,98 @@ function Benefits() {
 }
 
 /* ==========================================================================
-   HOW IT WORKS
+   COMPONENT: WHY CAMPUS AI (FEATURES BENTO)
    ========================================================================== */
-function HowItWorks() {
+function Features({ onStartStudying }) {
   return (
-    <section id="how-it-works" style={{
-      padding: '96px 0', background: 'var(--lp-bg-alt)',
-      borderTop: '1px solid var(--lp-border)', borderBottom: '1px solid var(--lp-border)',
-    }}>
+    <section id="features" className="lp-features-section">
       <div className="lp-container">
-        <div style={{ textAlign: 'center', marginBottom: 56 }}>
-          <p className="lp-section-eyebrow">How It Works</p>
-          <h2 className="lp-section-heading">Up and running from day one</h2>
-          <p className="lp-section-sub">
-            No uploads, no setup. Log in, select a subject, and start asking questions.
+        <div className="lp-section-header">
+          <span className="lp-section-eyebrow">Why CampusAI</span>
+          <h2 className="lp-section-title">Built for how university exams actually work</h2>
+          <p className="lp-section-subtitle">
+            Not a general chatbot. An academic RAG system engineered around your department's specific syllabus, marking schemes, and lecture materials.
           </p>
         </div>
 
-        <div className="lp-steps-grid">
-          {STEPS.map((step, i) => {
-            const Icon = step.icon;
+        <div className="lp-features-grid">
+          {BENEFITS.map((item, idx) => {
+            const Icon = item.icon;
             return (
-              <div key={i} className="lp-step-card">
-                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 20 }}>
-                  <span style={{
-                    fontFamily: 'var(--lp-font-heading)', fontSize: 32, fontWeight: 700,
-                    color: 'var(--lp-highlight)', lineHeight: 1, letterSpacing: '-0.03em',
-                  }}>
-                    {step.number}
-                  </span>
-                  <div style={{
-                    width: 38, height: 38, borderRadius: 10,
-                    background: 'var(--lp-primary-soft)', border: '1px solid var(--lp-border)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  }}>
-                    <Icon size={18} strokeWidth={1.5} style={{ color: 'var(--lp-primary)' }} />
+              <div key={idx} className={`lp-feature-card theme-${item.colorScheme}`}>
+                <div className="lp-feature-top">
+                  <div className={`lp-feature-icon-box ${item.colorScheme}`}>
+                    <Icon size={24} />
+                  </div>
+                  <span className="lp-feature-tag">{item.tag}</span>
+                </div>
+                <h3 className="lp-feature-title">{item.title}</h3>
+                <p className="lp-feature-desc">{item.description}</p>
+                <div className="lp-feature-bottom">
+                  <button
+                    type="button"
+                    className="lp-feature-learn-link"
+                    onClick={onStartStudying}
+                  >
+                    <span>Try in Workspace</span>
+                    <ArrowRight size={14} />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ==========================================================================
+   COMPONENT: HOW IT WORKS
+   ========================================================================== */
+function HowItWorks({ onStartStudying }) {
+  return (
+    <section id="how-it-works" className="lp-how-section">
+      <div className="lp-container">
+        <div className="lp-section-header">
+          <span className="lp-section-eyebrow">How It Works</span>
+          <h2 className="lp-section-title">From course PDF to verified answer in 3 steps</h2>
+          <p className="lp-section-subtitle">
+            Zero complicated configuration. Upload your syllabus materials and start querying within seconds.
+          </p>
+        </div>
+
+        <div className="lp-steps-timeline">
+          <div className="lp-steps-line" aria-hidden="true" />
+
+          <div className="lp-steps-grid">
+            {STEPS.map((step, idx) => {
+              const Icon = step.icon;
+              return (
+                <div key={idx} className="lp-step-item">
+                  <div className="lp-step-number-wrap">
+                    <span className="lp-step-num-badge">{step.number}</span>
+                    <div className="lp-step-icon-bubble">
+                      <Icon size={20} />
+                    </div>
+                  </div>
+
+                  <h3 className="lp-step-title">{step.title}</h3>
+                  <p className="lp-step-desc">{step.description}</p>
+
+                  <div className="lp-step-preview-card">
+                    <div className="lp-step-preview-top">
+                      <span className="preview-label">{step.previewTitle}</span>
+                      <span className="preview-badge">{step.previewBadge}</span>
+                    </div>
+                    <div className="lp-step-preview-snippet">
+                      {step.previewSnippet}
+                    </div>
                   </div>
                 </div>
-                <h3 style={{
-                  fontFamily: 'var(--lp-font-heading)', fontSize: 17, fontWeight: 600,
-                  color: 'var(--lp-text)', marginBottom: 10, letterSpacing: '-0.01em',
-                }}>
-                  {step.title}
-                </h3>
-                <p style={{ fontSize: 14, color: 'var(--lp-muted)', lineHeight: 1.7, margin: 0 }}>
-                  {step.description}
-                </p>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       </div>
     </section>
@@ -743,61 +588,123 @@ function HowItWorks() {
 }
 
 /* ==========================================================================
-   FAQ
+   COMPONENT: COMPARISON BLOCK
    ========================================================================== */
-function FAQ() {
-  const [openIdx, setOpenIdx] = useState(null);
-
+function ComparisonBlock({ onStartStudying }) {
   return (
-    <section id="faq" style={{ padding: '96px 0', background: 'var(--lp-bg)' }}>
-      <div className="lp-container" style={{ maxWidth: 680 }}>
-        <div style={{ textAlign: 'center', marginBottom: 52 }}>
-          <p className="lp-section-eyebrow">FAQ</p>
-          <h2 className="lp-section-heading">Common questions</h2>
+    <section id="comparison" className="lp-comparison-section">
+      <div className="lp-container">
+        <div className="lp-section-header">
+          <span className="lp-section-eyebrow">The Difference</span>
+          <h2 className="lp-section-title">Generic AI vs. CampusAI</h2>
+          <p className="lp-section-subtitle">
+            See why standard chatbots fall short on college exams compared to syllabus-grounded academic retrieval.
+          </p>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div className="lp-comparison-card">
+          <div className="lp-comparison-table-wrap">
+            <table className="lp-comparison-table">
+              <thead>
+                <tr>
+                  <th style={{ width: '25%' }}>Feature</th>
+                  <th style={{ width: '37.5%' }} className="generic-col-head">
+                    <div className="th-title-row">
+                      <XCircle size={16} className="text-rose" />
+                      <span>Generic Chatbot</span>
+                    </div>
+                  </th>
+                  <th style={{ width: '37.5%' }} className="campus-col-head">
+                    <div className="th-title-row">
+                      <CheckCircle2 size={16} className="text-emerald" />
+                      <span>CampusAI</span>
+                    </div>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {COMPARISONS.map((row, idx) => (
+                  <tr key={idx}>
+                    <td className="feature-label-cell">{row.feature}</td>
+                    <td className="generic-cell">
+                      <div className="cell-content">
+                        <XCircle size={15} className="cell-icon-neg" />
+                        <span>{row.generic}</span>
+                      </div>
+                    </td>
+                    <td className="campus-cell">
+                      <div className="cell-content">
+                        <CheckCircle2 size={15} className="cell-icon-pos" />
+                        <strong>{row.campusAi}</strong>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="lp-comparison-foot">
+            <span className="comparison-note">
+              *Illustrative comparison based on typical general-purpose LLM responses vs. syllabus-grounded dense vector RAG.
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ==========================================================================
+   COMPONENT: FAQ ACCORDION
+   ========================================================================== */
+function FaqAccordion() {
+  const [openIdx, setOpenIdx] = useState(0);
+
+  const toggleAccordion = (idx) => {
+    setOpenIdx(openIdx === idx ? null : idx);
+  };
+
+  return (
+    <section id="faq" className="lp-faq-section">
+      <div className="lp-container lp-faq-container">
+        <div className="lp-section-header">
+          <span className="lp-section-eyebrow">FAQ</span>
+          <h2 className="lp-section-title">Frequently Asked Questions</h2>
+          <p className="lp-section-subtitle">
+            Everything you need to know about indexing your course PDFs and studying with CampusAI.
+          </p>
+        </div>
+
+        <div className="lp-accordion-list" role="region" aria-label="FAQ Accordion">
           {FAQS.map((faq, idx) => {
             const isOpen = openIdx === idx;
             return (
               <div
                 key={idx}
-                style={{
-                  borderRadius: 12, overflow: 'hidden',
-                  border: `1px solid ${isOpen ? 'var(--lp-primary)' : 'var(--lp-border)'}`,
-                  transition: 'border-color 0.2s',
-                }}
+                className={`lp-accordion-item ${isOpen ? 'open' : ''}`}
               >
                 <button
                   type="button"
-                  onClick={() => setOpenIdx(isOpen ? null : idx)}
-                  style={{
-                    width: '100%', display: 'flex', alignItems: 'center',
-                    justifyContent: 'space-between', padding: '18px 20px',
-                    background: 'var(--lp-card)', border: 'none', cursor: 'pointer',
-                    textAlign: 'left', gap: 12, fontFamily: 'var(--lp-font-body)',
-                  }}
+                  className="lp-accordion-trigger"
+                  onClick={() => toggleAccordion(idx)}
+                  aria-expanded={isOpen}
+                  aria-controls={`faq-answer-${idx}`}
+                  id={`faq-question-${idx}`}
                 >
-                  <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--lp-text)', lineHeight: 1.4 }}>
-                    {faq.q}
-                  </span>
-                  <ChevronDown
-                    size={17} strokeWidth={1.5}
-                    style={{
-                      color: isOpen ? 'var(--lp-primary)' : 'var(--lp-muted)',
-                      transform: isOpen ? 'rotate(180deg)' : 'none',
-                      transition: 'transform 0.2s, color 0.2s',
-                      flexShrink: 0,
-                    }}
-                  />
+                  <span className="lp-accordion-q-text">{faq.q}</span>
+                  <div className={`lp-accordion-chevron ${isOpen ? 'rotate' : ''}`}>
+                    <ChevronDown size={18} />
+                  </div>
                 </button>
+
                 {isOpen && (
-                  <div style={{
-                    padding: '16px 20px 20px', background: 'var(--lp-card)',
-                    fontSize: 14.5, color: 'var(--lp-muted)', lineHeight: 1.75,
-                    borderTop: '1px solid var(--lp-border)',
-                  }}>
-                    {faq.a}
+                  <div
+                    id={`faq-answer-${idx}`}
+                    className="lp-accordion-content animate-fade-in"
+                    role="region"
+                    aria-labelledby={`faq-question-${idx}`}
+                  >
+                    <p className="lp-accordion-a-text">{faq.a}</p>
                   </div>
                 )}
               </div>
@@ -810,85 +717,95 @@ function FAQ() {
 }
 
 /* ==========================================================================
-   BOTTOM CTA
+   COMPONENT: FINAL CTA BAND
    ========================================================================== */
-function BottomCTA({ onStartStudying }) {
+function CtaBand({ onStartStudying }) {
   return (
-    <section style={{
-      padding: '80px 0', background: 'var(--lp-bg-alt)',
-      borderTop: '1px solid var(--lp-border)',
-    }}>
-      <div className="lp-container" style={{ textAlign: 'center' }}>
-        <h2 style={{
-          fontFamily: 'var(--lp-font-heading)',
-          fontSize: 'clamp(1.75rem, 4vw, 2.75rem)',
-          fontWeight: 600, color: 'var(--lp-text)',
-          letterSpacing: '-0.03em', maxWidth: 560,
-          margin: '0 auto 16px', lineHeight: 1.2,
-        }}>
-          Stop searching through 500-page PDFs.
-        </h2>
-        <p style={{
-          fontSize: 16, color: 'var(--lp-muted)',
-          maxWidth: 400, margin: '0 auto 36px', lineHeight: 1.65,
-        }}>
-          Get exam-ready answers from your course material &mdash; with source citations &mdash; in seconds.
-        </p>
-        <button
-          type="button"
-          onClick={onStartStudying}
-          className="lp-btn-primary"
-          style={{ padding: '14px 32px', fontSize: 15 }}
-        >
-          Start Studying Free
-          <ArrowRight size={16} strokeWidth={1.5} />
-        </button>
+    <section className="lp-cta-band-section">
+      <div className="lp-container">
+        <div className="lp-cta-band-card">
+          <div className="lp-cta-band-glow" aria-hidden="true" />
+
+          <h2 className="lp-cta-band-title">
+            Stop searching through 500-page course PDFs.
+          </h2>
+
+          <p className="lp-cta-band-subtitle">
+            Get syllabus-grounded, exam-ready answers with verified page citations in seconds.
+          </p>
+
+          <div className="lp-cta-band-action">
+            <button
+              type="button"
+              className="lp-btn-cta-white"
+              onClick={onStartStudying}
+            >
+              <span>Get Started Free</span>
+              <ArrowRight size={17} />
+            </button>
+          </div>
+        </div>
       </div>
     </section>
   );
 }
 
 /* ==========================================================================
-   FOOTER
+   COMPONENT: FOOTER
    ========================================================================== */
 function Footer() {
   return (
-    <footer style={{
-      background: 'var(--lp-bg)', borderTop: '1px solid var(--lp-border)',
-      padding: '40px 0',
-    }}>
-      <div className="lp-container" style={{
-        display: 'flex', flexWrap: 'wrap',
-        alignItems: 'center', justifyContent: 'space-between', gap: 16,
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-          <div style={{
-            width: 30, height: 30, borderRadius: 8, background: 'var(--lp-primary)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-          }}>
-            <GraduationCap size={15} strokeWidth={1.5} color="white" />
+    <footer className="lp-footer">
+      <div className="lp-container lp-footer-inner">
+        {/* Brand Col */}
+        <div className="lp-footer-col brand-col">
+          <div className="lp-brand">
+            <div className="lp-brand-icon">
+              <GraduationCap size={18} />
+            </div>
+            <span className="lp-brand-name">CampusAI</span>
           </div>
-          <span style={{ fontFamily: 'var(--lp-font-heading)', fontWeight: 600, fontSize: 16, color: 'var(--lp-text)' }}>
-            {CONFIG.productName}
-          </span>
+          <p className="lp-footer-tagline">
+            University syllabus-grounded AI study assistant. Citing lecture notes and course PDFs with zero hallucinations.
+          </p>
         </div>
 
-        <nav style={{ display: 'flex', gap: 24, flexWrap: 'wrap' }}>
-          {NAV_LINKS.map(link => (
-            <a
-              key={link.label}
-              href={link.href}
-              style={{ fontSize: 13.5, color: 'var(--lp-muted)', textDecoration: 'none', transition: 'color 0.15s' }}
-              onMouseEnter={e => (e.currentTarget.style.color = 'var(--lp-text)')}
-              onMouseLeave={e => (e.currentTarget.style.color = 'var(--lp-muted)')}
-            >
-              {link.label}
-            </a>
-          ))}
-        </nav>
+        {/* Links Col 1 */}
+        <div className="lp-footer-col">
+          <h4 className="lp-footer-heading">Platform</h4>
+          <ul className="lp-footer-links">
+            <li><a href="#features">Features</a></li>
+            <li><a href="#how-it-works">How It Works</a></li>
+            <li><a href="#comparison">Generic AI vs. CampusAI</a></li>
+            <li><a href="#faq">FAQ</a></li>
+          </ul>
+        </div>
 
-        <p style={{ fontSize: 12.5, color: 'var(--lp-muted)', margin: 0 }}>
-          &copy; {CONFIG.currentYear} {CONFIG.productName} &middot; Built by {CONFIG.authorName} for {CONFIG.collegeShort}
+        {/* Links Col 2 */}
+        <div className="lp-footer-col">
+          <h4 className="lp-footer-heading">Capabilities</h4>
+          <ul className="lp-footer-links">
+            <li><span className="static-item">PDF Knowledge Base</span></li>
+            <li><span className="static-item">Hybrid BM25 + Vector Search</span></li>
+            <li><span className="static-item">Hinglish &amp; English Retrieval</span></li>
+            <li><span className="static-item">Page-Level Verification</span></li>
+          </ul>
+        </div>
+
+        {/* Links Col 3 */}
+        <div className="lp-footer-col">
+          <h4 className="lp-footer-heading">Architecture</h4>
+          <ul className="lp-footer-links">
+            <li><span className="static-item">Local Vector Store (Chroma)</span></li>
+            <li><span className="static-item">CPU &amp; NVIDIA GPU (CUDA)</span></li>
+            <li><span className="static-item">Waterfall Multi-Provider LLM</span></li>
+          </ul>
+        </div>
+      </div>
+
+      <div className="lp-container lp-footer-bottom">
+        <p className="lp-copyright">
+          &copy; {CONFIG.currentYear} {CONFIG.productName}. Built for university academics and exams.
         </p>
       </div>
     </footer>
@@ -896,7 +813,7 @@ function Footer() {
 }
 
 /* ==========================================================================
-   MAIN LANDING PAGE
+   MAIN LANDING PAGE EXPORT
    ========================================================================== */
 export default function LandingPage({ onStartStudying }) {
   const [darkMode, setDarkMode] = useState(() => {
@@ -923,28 +840,27 @@ export default function LandingPage({ onStartStudying }) {
     }
   }, [darkMode]);
 
-  const handleStartStudying = () => {
+  const handleStart = () => {
     if (onStartStudying) onStartStudying();
   };
 
   return (
-    <>
-      <style>{SHARED_STYLES}</style>
-      <div style={{
-        minHeight: '100vh', background: 'var(--lp-bg)',
-        color: 'var(--lp-text)', fontFamily: 'var(--lp-font-body)',
-        WebkitFontSmoothing: 'antialiased', overflowX: 'hidden',
-      }}>
-        <Navbar darkMode={darkMode} setDarkMode={setDarkMode} onStartStudying={handleStartStudying} />
-        <main>
-          <Hero onStartStudying={handleStartStudying} />
-          <Benefits />
-          <HowItWorks />
-          <FAQ />
-          <BottomCTA onStartStudying={handleStartStudying} />
-        </main>
-        <Footer />
-      </div>
-    </>
+    <div className="lp-root-wrapper">
+      <Navbar
+        darkMode={darkMode}
+        setDarkMode={setDarkMode}
+        onStartStudying={handleStart}
+      />
+      <main>
+        <Hero onStartStudying={handleStart} />
+        <StatsStrip />
+        <Features onStartStudying={handleStart} />
+        <HowItWorks onStartStudying={handleStart} />
+        <ComparisonBlock onStartStudying={handleStart} />
+        <FaqAccordion />
+        <CtaBand onStartStudying={handleStart} />
+      </main>
+      <Footer />
+    </div>
   );
 }
