@@ -77,12 +77,14 @@ html.dark {
   padding: 0;
 }
 
-html, body {
-  height: 100%;
+html {
+  min-height: 100%;
   width: 100%;
 }
 
 body {
+  min-height: 100%;
+  width: 100%;
   background: var(--surface);
   color: var(--text);
   font-family: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -90,42 +92,46 @@ body {
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 #root {
-  height: 100vh;
-  width: 100vw;
-  overflow: hidden;
-}
-
-#root:has(.admin-page-root),
-#root:has(.lp-root-wrapper) {
-  overflow-y: auto;
-  overflow-x: hidden;
+  min-height: 100%;
+  width: 100%;
 }
 
 .admin-page-root {
-  height: 100vh;
+  min-height: 100vh;
   width: 100%;
-  overflow-y: auto;
-  overflow-x: hidden;
-  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
 }
 
-/* Custom scrollbar */
+/* Visible Custom Scrollbar */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 10px;
+  height: 10px;
 }
 ::-webkit-scrollbar-track {
-  background: transparent;
+  background: rgba(0, 0, 0, 0.05);
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--line-strong);
-  border-radius: 4px;
+  background: #94A3B8;
+  border-radius: 6px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--muted);
+  background: #64748B;
+}
+
+html.dark ::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.05);
+}
+html.dark ::-webkit-scrollbar-thumb {
+  background: #475569;
+}
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background: #64748B;
 }
 
 .app {
@@ -162,11 +168,11 @@ body {
   width: 36px;
   height: 36px;
   border-radius: 10px;
-  background: var(--indigo);
+  background: linear-gradient(135deg, #0284C7 0%, #0369A1 100%);
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.25);
+  box-shadow: 0 4px 12px rgba(2, 132, 199, 0.28);
   flex-shrink: 0;
 }
 
@@ -1719,12 +1725,14 @@ html.dark {
 /* App Shell Layout */
 .app-shell {
   display: flex;
+  position: fixed;
+  inset: 0;
   height: 100vh;
   width: 100vw;
   overflow: hidden;
   background: var(--bg-app);
   color: var(--text-main);
-  position: relative;
+  z-index: 10;
 }
 
 .main-content-area {
@@ -1805,11 +1813,11 @@ html.dark {
   width: 34px;
   height: 34px;
   border-radius: 10px;
-  background: linear-gradient(135deg, #4F46E5 0%, #6366F1 100%);
+  background: linear-gradient(135deg, #0284C7 0%, #0369A1 100%);
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4px 10px rgba(79, 70, 229, 0.28);
+  box-shadow: 0 4px 10px rgba(2, 132, 199, 0.28);
   flex-shrink: 0;
 }
 
@@ -2008,6 +2016,81 @@ html.dark {
 
 .recent-chat-delete:hover {
   color: var(--accent-rose);
+}
+
+.recent-chat-item.active {
+  background: var(--brand-indigo-subtle);
+  color: var(--brand-indigo);
+  font-weight: 600;
+}
+
+.recent-chat-tag {
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(2, 132, 199, 0.1);
+  color: var(--brand-indigo);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  flex-shrink: 0;
+}
+
+/* Sidebar Topic Tags Row */
+.sidebar-tags-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 6px 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.sidebar-tags-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.sidebar-tag-chip {
+  padding: 2.5px 8px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+  line-height: 1.3;
+}
+
+.sidebar-tag-chip:hover {
+  border-color: var(--brand-indigo);
+  color: var(--brand-indigo);
+}
+
+.sidebar-tag-chip.active {
+  background: var(--brand-indigo);
+  color: #FFFFFF;
+  border-color: var(--brand-indigo);
+}
+
+html.dark .recent-chat-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #FFFFFF;
+}
+html.dark .recent-chat-item.active {
+  background: rgba(56, 189, 248, 0.15);
+  color: #38BDF8;
+}
+html.dark .sidebar-tag-chip {
+  background: #111C2E;
+  border-color: #1E2F4D;
+  color: #94A3B8;
+}
+html.dark .sidebar-tag-chip.active {
+  background: #0284C7;
+  color: #FFFFFF;
+  border-color: #0284C7;
 }
 
 /* Sidebar Footer & Index Pill */
@@ -3488,6 +3571,32 @@ html.dark .source-page-chip {
   color: #A5B4FC !important;
 }
 
+/* High Contrast Dark Theme for Markdown Tables */
+html.dark .md-table-wrap {
+  background: #0F172A !important;
+  border-color: #242E42 !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4) !important;
+}
+
+html.dark .md-table thead th {
+  background: #1E293B !important;
+  color: #F8FAFC !important;
+  border-bottom: 2px solid #334155 !important;
+}
+
+html.dark .md-table tbody td {
+  color: #F1F5F9 !important;
+  border-bottom: 1px solid #1E293B !important;
+}
+
+html.dark .md-table tbody tr:nth-of-type(even) {
+  background: rgba(30, 41, 59, 0.5) !important;
+}
+
+html.dark .md-table tbody tr:hover td {
+  background: rgba(56, 189, 248, 0.12) !important;
+}
+
 
 /* =========================================================================
    CampusAI Modern Landing Page Styles
@@ -3551,7 +3660,7 @@ html.dark .lp-navbar {
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4px 10px rgba(79, 70, 229, 0.25);
+  box-shadow: 0 4px 10px rgba(2, 132, 199, 0.28);
   flex-shrink: 0;
 }
 

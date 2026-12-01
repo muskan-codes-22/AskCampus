@@ -6,7 +6,15 @@ import LandingPage from './LandingPage';
 import AuthPage from './components/AuthPage';
 import AdminPage from './components/AdminPage';
 import { AuthProvider, useAuth } from './AuthContext';
-import { askQuestionStream, uploadFiles, fetchDocuments, deleteDocument } from './api';
+import {
+  askQuestionStream,
+  uploadFiles,
+  fetchDocuments,
+  deleteDocument,
+  fetchSessions,
+  fetchSessionMessages,
+  deleteSession,
+} from './api';
 import { Menu, Loader2 } from 'lucide-react';
 
 function MainApp({ onNavigateAdmin }) {
@@ -20,6 +28,9 @@ function MainApp({ onNavigateAdmin }) {
   const [answerMode, setAnswerMode] = useState('auto');
   const [messages, setMessages] = useState([]);
   const [documents, setDocuments] = useState([]);
+  const [sessions, setSessions] = useState([]);
+  const [currentSessionId, setCurrentSessionId] = useState(null);
+  const [activeTag, setActiveTag] = useState('All');
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
 
   const abortControllerRef = useRef(null);
@@ -39,6 +50,13 @@ function MainApp({ onNavigateAdmin }) {
     }
   }, [session, loading, currentView]);
 
+  // Ensure students never stay on admin-only tabs
+  useEffect(() => {
+    if (role !== 'admin' && (activeTab === 'documents' || activeTab === 'upload')) {
+      setActiveTab('chat');
+    }
+  }, [role, activeTab]);
+
   // Load real documents from backend once authenticated as student
   const loadDocuments = useCallback(async () => {
     if (!session) return;
@@ -50,13 +68,67 @@ function MainApp({ onNavigateAdmin }) {
     }
   }, [session]);
 
+  // Load user sessions from SQLite backend
+  const loadSessions = useCallback(async () => {
+    if (!session) return;
+    try {
+      const list = await fetchSessions();
+      setSessions(list || []);
+    } catch (err) {
+      console.warn('Could not load sessions from backend:', err.message);
+    }
+  }, [session]);
+
   useEffect(() => {
     if (session) {
       loadDocuments();
+      loadSessions();
     } else {
       setDocuments([]);
+      setSessions([]);
+      setCurrentSessionId(null);
     }
-  }, [session, loadDocuments]);
+  }, [session, loadDocuments, loadSessions]);
+
+  const handleSelectSession = async (sessionId) => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+      setIsLoading(false);
+    }
+    setCurrentSessionId(sessionId);
+    setActiveTab('chat');
+    try {
+      const msgs = await fetchSessionMessages(sessionId);
+      setMessages(msgs || []);
+    } catch (err) {
+      console.warn('Could not load session messages:', err.message);
+    }
+  };
+
+  const handleNewChat = () => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+      setIsLoading(false);
+    }
+    const newId = `session_${Date.now()}`;
+    setCurrentSessionId(newId);
+    setMessages([]);
+    setActiveTab('chat');
+  };
+
+  const handleDeleteSession = async (sessionId) => {
+    try {
+      await deleteSession(sessionId);
+      setSessions((prev) => prev.filter((s) => s.id !== sessionId));
+      if (currentSessionId === sessionId) {
+        handleNewChat();
+      }
+    } catch (err) {
+      console.warn('Could not delete session:', err.message);
+    }
+  };
 
   // Calculate live statistics from actual indexed documents
   const totalChunks = documents.reduce((sum, doc) => sum + (Number(doc.chunks) || 0), 0);
@@ -74,6 +146,13 @@ function MainApp({ onNavigateAdmin }) {
     const chosenMode = modeOverride || answerMode;
     const userMsg = { role: 'user', content: text };
     const historySnapshot = [...messages];
+
+    // Ensure an active session exists
+    let activeSessionId = currentSessionId;
+    if (!activeSessionId) {
+      activeSessionId = `session_${Date.now()}`;
+      setCurrentSessionId(activeSessionId);
+    }
 
     // Append user message and create an empty assistant message ready to receive streaming tokens
     setMessages((prev) => [...prev, userMsg, { role: 'assistant', content: '', sources: [] }]);
@@ -108,9 +187,11 @@ function MainApp({ onNavigateAdmin }) {
             return updated;
           });
         },
-        'default',
+        activeSessionId,
         controller.signal
       );
+      // Reload sessions to reflect newly auto-titled conversation in Recents
+      await loadSessions();
     } catch (err) {
       if (err.name === 'AbortError') {
         console.log('Stream aborted by user');
@@ -135,11 +216,6 @@ function MainApp({ onNavigateAdmin }) {
 
   const handleClearChat = () => {
     setMessages([]);
-  };
-
-  const handleNewChat = () => {
-    setMessages([]);
-    setActiveTab('chat');
   };
 
   const handleIndexFiles = async (files) => {
@@ -238,6 +314,12 @@ function MainApp({ onNavigateAdmin }) {
         isMobileOpen={isMobileNavOpen}
         onCloseMobile={() => setIsMobileNavOpen(false)}
         onNavigateAdmin={onNavigateAdmin}
+        sessions={sessions}
+        currentSessionId={currentSessionId}
+        onSelectSession={handleSelectSession}
+        onDeleteSession={handleDeleteSession}
+        activeTag={activeTag}
+        onSelectTag={setActiveTag}
       />
 
       <main className="main-content-area">
@@ -249,10 +331,12 @@ function MainApp({ onNavigateAdmin }) {
             isLoading={isLoading}
             onStopGenerating={handleStopGenerating}
             collectionName="PDF Knowledge Base"
+            userName={user?.user_metadata?.full_name || (user?.email ? user.email.split('@')[0] : 'Student')}
+            sessionTitle={sessions.find((s) => s.id === currentSessionId)?.title}
           />
         )}
 
-        {(activeTab === 'upload' || activeTab === 'documents') && (
+        {role === 'admin' && (activeTab === 'upload' || activeTab === 'documents') && (
           <UploadView
             activeTab={activeTab}
             documents={documents}
@@ -266,30 +350,101 @@ function MainApp({ onNavigateAdmin }) {
           <section className="view view-history">
             <header className="topbar">
               <div className="topbar-left">
-                <h1 className="topbar-title">Chat History</h1>
-                <span className="collection-pill">Saved queries and past academic sessions</span>
+                <h1 className="topbar-title">Saved Study Sessions</h1>
+                <span className="collection-pill">Chronological record of your past academic conversations</span>
               </div>
             </header>
-            <div className="history-content">
-              {messages.length === 0 ? (
+            <div className="history-content" style={{ padding: '24px 32px', overflowY: 'auto' }}>
+              {sessions.length === 0 ? (
                 <div className="empty-history-placeholder">
-                  <p>No chat history in this session yet. Start chatting from the Chat tab!</p>
+                  <p>No study sessions saved yet. Ask a question in the chat to create your first session!</p>
                   <button
                     type="button"
                     className="btn primary sm"
-                    onClick={() => setActiveTab('chat')}
+                    onClick={() => {
+                      handleNewChat();
+                      setActiveTab('chat');
+                    }}
                   >
-                    Go to Chat
+                    Start a New Chat
                   </button>
                 </div>
               ) : (
-                <div className="history-list">
-                  {messages.map((m, idx) => (
-                    <div key={idx} className={`history-card ${m.role}`}>
-                      <strong>{m.role === 'user' ? 'You' : 'Campus AI'}:</strong>
-                      <p>{m.content.slice(0, 180)}{m.content.length > 180 ? '...' : ''}</p>
-                    </div>
-                  ))}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '16px' }}>
+                  {sessions.map((s) => {
+                    const isActive = currentSessionId === s.id;
+                    return (
+                      <div
+                        key={s.id}
+                        className="session-card"
+                        style={{
+                          background: 'var(--bg-surface)',
+                          border: isActive ? '1.5px solid var(--brand-indigo)' : '1px solid var(--border-subtle)',
+                          borderRadius: '14px',
+                          padding: '16px',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '12px',
+                          boxShadow: isActive ? '0 4px 14px rgba(2, 132, 199, 0.15)' : 'var(--shadow-card)',
+                          transition: 'all 0.15s ease',
+                          cursor: 'pointer',
+                        }}
+                        onClick={() => handleSelectSession(s.id)}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                          <span
+                            style={{
+                              fontSize: '11px',
+                              fontWeight: 700,
+                              textTransform: 'uppercase',
+                              padding: '2px 8px',
+                              borderRadius: '6px',
+                              background: 'var(--brand-indigo-subtle)',
+                              color: 'var(--brand-indigo)',
+                              letterSpacing: '0.03em',
+                            }}
+                          >
+                            {s.tag || 'General'}
+                          </span>
+                          <span style={{ fontSize: '12px', color: 'var(--text-subtle)' }}>
+                            {new Date(s.created_at).toLocaleDateString()}
+                          </span>
+                        </div>
+
+                        <div style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-main)', lineHeight: 1.4 }}>
+                          {s.title || 'Untitled Session'}
+                        </div>
+
+                        <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: '8px', borderTop: '1px solid var(--border-subtle)' }}>
+                          <span style={{ fontSize: '13px', color: 'var(--brand-indigo)', fontWeight: 600 }}>
+                            {isActive ? '● Currently Active' : 'Resume Chat →'}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeleteSession(s.id);
+                            }}
+                            title="Delete session"
+                            style={{
+                              background: 'transparent',
+                              border: 'none',
+                              color: 'var(--text-subtle)',
+                              cursor: 'pointer',
+                              padding: '4px',
+                              borderRadius: '4px',
+                              transition: 'color 0.15s ease',
+                            }}
+                            onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--accent-rose)')}
+                            onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--text-subtle)')}
+                          >
+                            <Menu size={14} style={{ display: 'none' }} />
+                            <span>Delete</span>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>

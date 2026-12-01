@@ -98,29 +98,6 @@ export default function ChatMessage({
             />
           </div>
         )}
-
-        {/* Follow-up suggested prompts for latest completed response */}
-        {isLatest && !isLoading && hasContent && (
-          <div className="msg-followups-container">
-            <div className="followup-label">
-              <Sparkles size={12} className="text-indigo" />
-              <span>Suggested follow-ups:</span>
-            </div>
-            <div className="followup-chips-row">
-              {FOLLOW_UP_CHIPS.map((chip) => (
-                <button
-                  key={chip.id}
-                  type="button"
-                  className="followup-chip-btn"
-                  onClick={() => onFollowUpClick && onFollowUpClick(chip.prompt)}
-                  title={chip.prompt}
-                >
-                  <span>{chip.label}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );

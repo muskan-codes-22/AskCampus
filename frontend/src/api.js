@@ -234,3 +234,14 @@ export async function deleteSession(sessionId) {
   await checkAuthError(res, 'Failed to delete session');
   return await res.json();
 }
+
+export async function updateSession(sessionId, { title, tag } = {}) {
+  const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
+  const res = await fetch(`${API_BASE}/api/sessions/${encodeURIComponent(sessionId)}`, {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify({ title, tag }),
+  });
+  await checkAuthError(res, 'Failed to update session');
+  return await res.json();
+}

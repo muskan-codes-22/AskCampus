@@ -554,10 +554,8 @@ export default function AdminPage({ onNavigateHome }) {
     <div
       className="admin-page-root"
       style={{
-        height: '100vh',
+        minHeight: '100vh',
         width: '100%',
-        overflowY: 'auto',
-        overflowX: 'hidden',
         background: 'var(--lp-bg, #F8FAFC)',
         color: 'var(--lp-text, #0F172A)',
         display: 'flex',
@@ -723,7 +721,7 @@ export default function AdminPage({ onNavigateHome }) {
       </header>
 
       {/* Main Content Area */}
-      <main style={{ maxWidth: '1240px', width: '100%', margin: '0 auto', padding: '32px 24px 80px', display: 'flex', flexDirection: 'column', gap: '28px', flex: 1 }}>
+      <main style={{ maxWidth: '1240px', width: '100%', margin: '0 auto', padding: '32px 24px 140px', display: 'flex', flexDirection: 'column', gap: '28px', flex: 1 }}>
         {feedbackMessage && (
           <div
             className={`auth-alert ${feedbackMessage.type}`}

@@ -163,22 +163,7 @@ def get_configured_llms() -> List[Tuple[str, Any]]:
     """Return a list of initialized (provider_name, llm_instance) pairs in failover priority order."""
     llms = []
 
-    # 1. Google Gemini
-    gemini_key = (os.getenv("GEMINI_API_KEY") or "").strip()
-    if gemini_key:
-        try:
-            from langchain_google_genai import ChatGoogleGenerativeAI
-            model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash").strip()
-            llm = ChatGoogleGenerativeAI(
-                model=model,
-                google_api_key=gemini_key,
-                temperature=0.2,
-            )
-            llms.append(("Google Gemini", llm))
-        except Exception as e:
-            logger.warning(f"[llm init] Could not initialize Gemini: {e}")
-
-    # 2. Groq Cloud or xAI Grok
+    # 1. Groq Cloud or xAI Grok (Primary - High Speed & High Reliability)
     groq_key = (os.getenv("GROQ_API_KEY") or os.getenv("GROK_API_KEY") or os.getenv("XAI_API_KEY") or "").strip()
     if groq_key:
         try:
@@ -194,7 +179,7 @@ def get_configured_llms() -> List[Tuple[str, Any]]:
                 llms.append(("xAI Grok", llm))
             else:
                 from langchain_groq import ChatGroq
-                model = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile").strip()
+                model = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip()
                 llm = ChatGroq(
                     model=model,
                     groq_api_key=groq_key,
@@ -204,12 +189,27 @@ def get_configured_llms() -> List[Tuple[str, Any]]:
         except Exception as e:
             logger.warning(f"[llm init] Could not initialize Groq/Grok: {e}")
 
+    # 2. Google Gemini
+    gemini_key = (os.getenv("GEMINI_API_KEY") or "").strip()
+    if gemini_key:
+        try:
+            from langchain_google_genai import ChatGoogleGenerativeAI
+            model = os.getenv("GEMINI_MODEL", "gemini-1.5-flash").strip()
+            llm = ChatGoogleGenerativeAI(
+                model=model,
+                google_api_key=gemini_key,
+                temperature=0.2,
+            )
+            llms.append(("Google Gemini", llm))
+        except Exception as e:
+            logger.warning(f"[llm init] Could not initialize Gemini: {e}")
+
     # 3. NVIDIA NIM
     nvidia_key = (os.getenv("NVIDIA_API_KEY") or "").strip()
     if nvidia_key:
         try:
             from langchain_nvidia_ai_endpoints import ChatNVIDIA
-            model = os.getenv("NVIDIA_MODEL", "meta/llama-3.1-8b-instruct").strip()
+            model = os.getenv("NVIDIA_MODEL", "meta/llama-3.3-70b-instruct").strip()
             llm = ChatNVIDIA(
                 model=model,
                 nvidia_api_key=nvidia_key,

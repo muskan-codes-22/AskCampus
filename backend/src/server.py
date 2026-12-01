@@ -22,6 +22,7 @@ try:
     from .db import (
         list_sessions,
         create_session,
+        update_session,
         delete_session,
         get_session_messages,
         add_message,
@@ -37,6 +38,7 @@ except ImportError:
     from db import (
         list_sessions,
         create_session,
+        update_session,
         delete_session,
         get_session_messages,
         add_message,
@@ -566,6 +568,12 @@ def delete_document(
 class SessionCreateRequest(BaseModel):
     title: Optional[str] = "New Study Session"
     user_name: Optional[str] = "Student"
+    tag: Optional[str] = "General"
+
+
+class SessionUpdateRequest(BaseModel):
+    title: Optional[str] = None
+    tag: Optional[str] = None
 
 
 @app.get("/api/sessions")
@@ -583,7 +591,21 @@ def create_session_endpoint(req: SessionCreateRequest, user: dict = Depends(requ
         title=req.title or "New Study Session",
         user_name=user["email"],
         user_id=user["id"],
+        tag=req.tag or "General",
     )
+
+
+@app.patch("/api/sessions/{session_id}")
+def update_session_endpoint(session_id: str, req: SessionUpdateRequest, user: dict = Depends(require_user)):
+    updated = update_session(
+        session_id,
+        title=req.title,
+        tag=req.tag,
+        user_id=user["id"],
+    )
+    if not updated:
+        raise HTTPException(status_code=404, detail="Session not found")
+    return updated
 
 
 @app.get("/api/sessions/{session_id}/messages")

@@ -23,6 +23,8 @@ export default function ChatView({
   isLoading,
   onStopGenerating,
   collectionName = 'PDF Knowledge Base',
+  userName = 'Student',
+  sessionTitle = null,
 }) {
   const [selectedSource, setSelectedSource] = useState(null);
   const [isSourcesPanelOpen, setIsSourcesPanelOpen] = useState(false);
@@ -99,9 +101,9 @@ export default function ChatView({
 
   const getGreeting = () => {
     const hour = new Date().getHours();
-    if (hour < 12) return 'Good morning! What are we studying today?';
-    if (hour < 17) return 'Good afternoon! Ready for your study session?';
-    return 'Good evening! Ready to study?';
+    const timeGreeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+    const firstName = userName ? userName.trim().split(' ')[0] : 'there';
+    return `${timeGreeting}, ${firstName}! 👋 What are we studying today?`;
   };
 
   return (
@@ -159,6 +161,11 @@ export default function ChatView({
         <div className="topbar-left">
           <div className="topbar-heading-group">
             <h1 className="topbar-title">Chat</h1>
+            {sessionTitle && sessionTitle !== 'New Study Session' && sessionTitle !== 'General Study Session' && (
+              <span style={{ fontSize: '13px', color: 'var(--text-muted)', fontWeight: 500, maxWidth: '260px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={sessionTitle}>
+                • {sessionTitle}
+              </span>
+            )}
             <span className="collection-pill" title={`Active index: ${collectionName}`}>
               <BookOpen size={12} />
               <span>{collectionName}</span>
